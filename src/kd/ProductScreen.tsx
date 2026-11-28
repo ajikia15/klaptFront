@@ -6,6 +6,8 @@ import { ArrowLeft, BatteryMedium, ChevronDown, Cpu, Monitor, Sparkles, Zap } fr
 import { laptopQ } from "./data";
 import type { LaptopT } from "@/interfaces/laptopT";
 import { Circle, HeartToggle, Pill, Screen, badgeOf, cap, condDot, money } from "./ui";
+import { CHECKS, CONDITIONS } from "./content";
+import { Todo, WhatsApp } from "./InfoScreens";
 
 const SPECS: [string, (l: LaptopT) => string][] = [
   ["Processor", (l) => `${l.processorModel} · ${l.cores} cores / ${l.threads} threads`],
@@ -31,7 +33,7 @@ export default function ProductScreen() {
   const lang = i18n.language as keyof LaptopT["description"];
   const desc = l.description?.[lang] || l.description?.en || l.description?.ka || l.description?.ru || l.shortDesc;
   const badge = badgeOf(l);
-  const inStock = l.stockStatus === "in stock";
+  const cond = CONDITIONS.find((c) => c.key === l.condition);
 
   return (
     <Screen className="md:grid md:grid-cols-2 md:items-start md:gap-6 md:px-5 md:pt-4">
@@ -99,12 +101,13 @@ export default function ProductScreen() {
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-sm text-[#55555a]">
           <span className={`size-[7px] rounded-full ${condDot(l)}`} />
-          {cap(l.condition)}
-          {l.weight && ` · ${l.weight} kg`}
+          <span>
+            {cap(l.condition)}
+            {cond && <span className="text-mute">: {cond.d}</span>}
+          </span>
         </div>
         <div className="mt-3 flex items-center gap-3">
           <span className="text-2xl font-bold tracking-tight tabular-nums">{money(l.price)}</span>
-          <span className={`inline-flex h-7 items-center rounded-full px-3 text-[13px] font-medium ${inStock ? "bg-ok-bg text-ok" : "bg-chip text-[#6b6b70]"}`}>{cap(l.stockStatus)}</span>
         </div>
         <p className="mt-1.5 text-[15px] leading-snug text-[#55555a]">{desc}</p>
 
@@ -137,7 +140,21 @@ export default function ProductScreen() {
           </dl>
         )}
 
-        {/* ponytail: no cart or checkout exists yet; the main action asks Kaido AI about this laptop. */}
+        {/* ponytail: one shop-wide checklist; per-laptop results need a field on the listing. */}
+        <div className="mt-5">
+          <div className="text-[17px] font-semibold">Tested by us</div>
+          <p className="mt-1 text-sm text-[#55555a]">
+            We checked the {CHECKS.map((c) => c.t.toLowerCase()).join(", ")} and more before listing it. Anything that isn't perfect is written above.{" "}
+            <Link to="/how-we-test" className="underline">
+              How we test
+            </Link>
+          </p>
+          <p className="mt-1 text-sm">
+            <Todo>this laptop's own test results</Todo>
+          </p>
+        </div>
+
+        {/* No cart or checkout: the shopper asks the assistant or messages the shop. */}
         <Link
           to="/ask"
           search={{ l: l.id }}
@@ -145,6 +162,7 @@ export default function ProductScreen() {
         >
           Ask about this laptop <Sparkles size={20} fill="currentColor" />
         </Link>
+        <WhatsApp text={`Hi, I'm interested in the ${l.title} (listing ${l.id})`} className="mt-2 flex h-14 w-full text-lg" />
       </div>
     </Screen>
   );

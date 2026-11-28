@@ -13,7 +13,7 @@ import { BudgetCard, Compare, Rec, USES, UseTiles, useLaptop, type Brief } from 
 const PICK = "Help me pick a laptop";
 // Short labels so every chip fits fully on a 360px phone; a tap sends the full question.
 const CHIPS: [LucideIcon, string, string][][] = [
-  [[Laptop, "Pick a laptop", PICK], [Gamepad2, "Gaming under $1.5k", "Gaming under $1,500"]],
+  [[Laptop, "Pick a laptop", PICK], [Gamepad2, "Gaming under 2k ₾", "Gaming under 2,000 ₾"]],
   [[Plane, "Light for travel", "Light for travel"], [BadgeHelp, "Like-new?", "What does like-new mean?"]],
   [[Copy, "Compare two", "Compare two laptops"], [ShieldCheck, "Is used safe?", "Is used safe?"]],
 ];

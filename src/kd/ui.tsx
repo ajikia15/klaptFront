@@ -5,6 +5,7 @@ import type { LaptopT } from "@/interfaces/laptopT";
 import { useAuth } from "@/context/AuthContext";
 import { useToasts } from "@/assets/Toasts";
 import { useAddToFavorites, useFavoriteStatus, useRemoveFromFavorites } from "@/hooks/useFavorites";
+import { SHOP, waLink } from "./content";
 
 // The round white control of the reference (back, cart, close, filters).
 const circ = "grid size-[50px] shrink-0 place-items-center rounded-full bg-white text-ink transition active:scale-95";
@@ -25,7 +26,7 @@ export const Pill = ({ children, className = "" }: { children: ReactNode; classN
   </span>
 );
 
-export const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+export const money = (n: number) => `${n.toLocaleString("en-US")} ₾`;
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " ");
 // "Ryzen 9 7940HS · RTX 4060 · 14.0"" from the listing's own fields.
 export const specLine = (l: LaptopT) => [l.processorModel, l.gpuModel, l.screenSize].filter(Boolean).join(" · ");
@@ -94,5 +95,42 @@ export function ProductCard({ l, imgH = "h-[112px]" }: { l: LaptopT; imgH?: stri
 }
 
 export const Screen = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`mx-auto w-full max-w-[1100px] pb-16 ${className}`}>{children}</div>
+  <>
+    <div className={`mx-auto w-full max-w-[1100px] pb-16 ${className}`}>{children}</div>
+    <Footer />
+  </>
 );
+
+const FOOT: [string, [string, LinkProps][]][] = [
+  ["Shop", [["All laptops", { to: "/search" }], ["Gaming laptops", { to: "/search", search: { tag: "gaming" } }], ["Ask the assistant", { to: "/ask" }]]],
+  ["How it works", [["How we test", { to: "/how-we-test" }], ["How buying works", { to: "/how-to-buy" }], ["Questions", { to: "/faq" }]]],
+  ["About", [["About us", { to: "/about" }]]],
+];
+
+function Footer() {
+  const wa = waLink();
+  return (
+    <footer className="mx-auto grid w-full max-w-[1100px] gap-6 border-t border-line px-5 py-10 text-[15px] sm:grid-cols-4">
+      <div className="font-semibold">{SHOP.name}</div>
+      {FOOT.map(([group, links]) => (
+        <div key={group}>
+          <div className="font-semibold">{group}</div>
+          <ul className="mt-2 grid gap-1.5 text-[#55555a]">
+            {links.map(([label, to]) => (
+              <li key={label}>
+                <Link {...to}>{label}</Link>
+              </li>
+            ))}
+            {group === "About" && wa && (
+              <li>
+                <a href={wa} target="_blank" rel="noreferrer">
+                  WhatsApp
+                </a>
+              </li>
+            )}
+          </ul>
+        </div>
+      ))}
+    </footer>
+  );
+}

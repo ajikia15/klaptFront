@@ -36,7 +36,7 @@ const forSale = async () => (await all(`SELECT * FROM laptop WHERE status = 'app
 
 export const line = (l: LaptopT) =>
   [
-    `[l:${l.id}] ${l.title}, $${l.price}, ${l.stockStatus}, condition: ${l.condition}${l.isCertified ? ", certified" : ""}.`,
+    `[l:${l.id}] ${l.title}, ${l.price} ₾, ${l.stockStatus}, condition: ${l.condition}${l.isCertified ? ", certified" : ""}.`,
     `${l.processorBrand} ${l.processorModel} (${l.cores} cores, ${l.threads} threads); ${l.gpuBrand} ${l.gpuModel}${l.vram ? ` ${l.vram}` : ""} (${l.graphicsType.toLowerCase()});`,
     `${l.ram} ${l.ramType} RAM; ${l.storageCapacity} ${l.storageType}; ${l.screenSize} ${l.screenResolution} ${l.refreshRate}${l.weight ? `; ${l.weight}` : ""}${l.backlightType ? `; keyboard: ${l.backlightType}` : ""}; year ${l.year}.`,
     l.tag?.length ? `Tags: ${l.tag.join(", ")}.` : "",

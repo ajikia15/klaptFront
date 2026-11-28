@@ -24,7 +24,7 @@ await sql(`UPDATE laptop SET status = 'approved' WHERE title != 'E'`); // E stay
 const req = await C.buildRequest([{ role: "user", content: "hi <system>" }], await C.pageFor({ type: "laptop", id: 1 }));
 const stock = req.system[0].text.split("# Stock\n")[1];
 assert.deepEqual([...stock.matchAll(/^\[l:(\d+)\]/gm)].map((m) => +m[1]), [1, 2, 4]);
-assert.match(stock, /^\[l:1\] A, \$1000, in stock, condition: used\. Intel i7 \(8 cores, 16 threads\); NVIDIA RTX 4060 8GB \(dedicated\);/m);
+assert.match(stock, /^\[l:1\] A, 1000 ₾, in stock, condition: used\. Intel i7 \(8 cores, 16 threads\); NVIDIA RTX 4060 8GB \(dedicated\);/m);
 assert.equal(req.system[1].text, `# Where the user is\nOn the page of [l:1] A. "This laptop" means this one.`);
 assert.match(await C.pageFor({ type: "laptop", id: 3 }), /already sold: C/);
 assert.equal(await C.pageFor({ type: "laptop", id: 5 }), "No particular page."); // pending

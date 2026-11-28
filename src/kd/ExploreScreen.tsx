@@ -53,7 +53,7 @@ export default function ExploreScreen() {
       <Link to="/ask" className="relative mx-5 mt-[18px] flex h-[120px] items-center overflow-hidden rounded-[30px] bg-white px-[22px]">
         <div className="min-w-0 flex-1">
           <div className="text-[22px] font-semibold tracking-tight">Not sure what to pick?</div>
-          <div className="mt-1.5 max-w-[220px] text-[15px] leading-snug text-[#6b6b70]">Ask Kaido AI and it finds one in stock.</div>
+          <div className="mt-1.5 max-w-[220px] text-[15px] leading-snug text-[#6b6b70]">Ask Kaido AI to help you pick one.</div>
         </div>
         <Orb size={96} />
       </Link>

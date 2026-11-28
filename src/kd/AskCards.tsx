@@ -45,12 +45,12 @@ export function UseTiles({ onPick }: { onPick: (u: (typeof USES)[number]) => voi
 // B12: one "Up to" handle on three equal segments lined up over the Entry / Mid / High end pills. Price is linear
 // inside each segment, so the segment edges match the pills.
 const MIN = 1000,
-  MAX = 3000,
+  MAX = 4000,
   STEP = 50;
 const STOPS = [
-  { n: "Entry", Icon: Gamepad2, lo: 1000, hi: 1500, game: "Good for lighter and older games", other: "Everyday tasks and light apps" },
-  { n: "Mid", Icon: Gauge, lo: 1500, hi: 2200, game: "Modern games at high settings", other: "Smooth multitasking and heavier apps" },
-  { n: "High end", Icon: Rocket, lo: 2200, hi: 3000, game: "Top graphics and screens", other: "Top performance and screens" },
+  { n: "Entry", Icon: Gamepad2, lo: 1000, hi: 2000, game: "Good for lighter and older games", other: "Everyday tasks and light apps" },
+  { n: "Mid", Icon: Gauge, lo: 2000, hi: 3000, game: "Modern games at high settings", other: "Smooth multitasking and heavier apps" },
+  { n: "High end", Icon: Rocket, lo: 3000, hi: 4000, game: "Top graphics and screens", other: "Top performance and screens" },
 ];
 const stopOf = (v: number) => Math.max(0, STOPS.findIndex((s) => v <= s.hi));
 const clamp = (v: number) => Math.round(Math.min(MAX, Math.max(MIN, v)) / STEP) * STEP;

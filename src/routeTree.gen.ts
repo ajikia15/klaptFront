@@ -11,8 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AskRouteImport } from './routes/ask'
 import { Route as ExploreRouteImport } from './routes/explore'
+import { Route as FaqRouteImport } from './routes/faq'
+import { Route as HowToBuyRouteImport } from './routes/how-to-buy'
+import { Route as HowWeTestRouteImport } from './routes/how-we-test'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as AuthedAdminRouteRouteImport } from './routes/_authed/admin/route'
@@ -37,6 +41,11 @@ const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AskRoute = AskRouteImport.update({
   id: '/ask',
   path: '/ask',
@@ -45,6 +54,21 @@ const AskRoute = AskRouteImport.update({
 const ExploreRoute = ExploreRouteImport.update({
   id: '/explore',
   path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowToBuyRoute = HowToBuyRouteImport.update({
+  id: '/how-to-buy',
+  path: '/how-to-buy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowWeTestRoute = HowWeTestRouteImport.update({
+  id: '/how-we-test',
+  path: '/how-we-test',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -121,8 +145,12 @@ const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/ask': typeof AskRoute
   '/explore': typeof ExploreRoute
+  '/faq': typeof FaqRoute
+  '/how-to-buy': typeof HowToBuyRoute
+  '/how-we-test': typeof HowWeTestRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/admin': typeof AuthedAdminRouteRouteWithChildren
@@ -140,8 +168,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/ask': typeof AskRoute
   '/explore': typeof ExploreRoute
+  '/faq': typeof FaqRoute
+  '/how-to-buy': typeof HowToBuyRoute
+  '/how-we-test': typeof HowWeTestRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/favorites': typeof AuthedFavoritesRoute
@@ -160,8 +192,12 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
+  '/about': typeof AboutRoute
   '/ask': typeof AskRoute
   '/explore': typeof ExploreRoute
+  '/faq': typeof FaqRoute
+  '/how-to-buy': typeof HowToBuyRoute
+  '/how-we-test': typeof HowWeTestRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/_authed/admin': typeof AuthedAdminRouteRouteWithChildren
@@ -181,8 +217,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/ask'
     | '/explore'
+    | '/faq'
+    | '/how-to-buy'
+    | '/how-we-test'
     | '/login'
     | '/search'
     | '/admin'
@@ -200,8 +240,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/ask'
     | '/explore'
+    | '/faq'
+    | '/how-to-buy'
+    | '/how-we-test'
     | '/login'
     | '/search'
     | '/favorites'
@@ -219,8 +263,12 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authed'
+    | '/about'
     | '/ask'
     | '/explore'
+    | '/faq'
+    | '/how-to-buy'
+    | '/how-we-test'
     | '/login'
     | '/search'
     | '/_authed/admin'
@@ -240,8 +288,12 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
+  AboutRoute: typeof AboutRoute
   AskRoute: typeof AskRoute
   ExploreRoute: typeof ExploreRoute
+  FaqRoute: typeof FaqRoute
+  HowToBuyRoute: typeof HowToBuyRoute
+  HowWeTestRoute: typeof HowWeTestRoute
   LoginRoute: typeof LoginRoute
   SearchRoute: typeof SearchRoute
   ApiChatRoute: typeof ApiChatRouteWithChildren
@@ -265,6 +317,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ask': {
       id: '/ask'
       path: '/ask'
@@ -277,6 +336,27 @@ declare module '@tanstack/react-router' {
       path: '/explore'
       fullPath: '/explore'
       preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-to-buy': {
+      id: '/how-to-buy'
+      path: '/how-to-buy'
+      fullPath: '/how-to-buy'
+      preLoaderRoute: typeof HowToBuyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-we-test': {
+      id: '/how-we-test'
+      path: '/how-we-test'
+      fullPath: '/how-we-test'
+      preLoaderRoute: typeof HowWeTestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -438,8 +518,12 @@ const ApiAuthGoogleRouteWithChildren = ApiAuthGoogleRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
+  AboutRoute: AboutRoute,
   AskRoute: AskRoute,
   ExploreRoute: ExploreRoute,
+  FaqRoute: FaqRoute,
+  HowToBuyRoute: HowToBuyRoute,
+  HowWeTestRoute: HowWeTestRoute,
   LoginRoute: LoginRoute,
   SearchRoute: SearchRoute,
   ApiChatRoute: ApiChatRouteWithChildren,
