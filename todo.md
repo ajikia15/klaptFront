@@ -87,3 +87,11 @@ add column isCertified which is false by default
 - AI chat: budget step is now 1,000 to 4,000 ₾ in three steps (Entry, Mid, High end); check each step's description
 - AI chat: the owner takes over a chat and keeps talking to the shopper
 - Georgian and Russian copy for every page
+
+## Kaido orb, later (2026-11-29, see .planning/orb)
+
+- Chat: pass `state` to the orbs in AskScreen. "thinking" from send until the first token streams in, "talking" while the answer streams, "idle" when it's done
+- Chat: the small avatar orbs should only animate on the latest bot message; the older ones stay idle
+- Voice mode: "listening" while the mic is open, with `voice` = the mic (`openMicrophone` in orb/audio.ts). Then "thinking", then "talking" with `voice` = the reply's audio (`analyserForElement`, or the voice SDK's AnalyserNode)
+- Voice mode: big orb with `touch` on, so it leans toward the finger and ripples on tap
+- Pick S1 Pearl or S4 Aurora, make it the default and remove the skin switch from Orb.tsx
