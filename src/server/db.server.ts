@@ -11,6 +11,11 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS "user" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "username" varchar NOT NULL UNIQUE, "email" varchar NOT NULL, "admin" boolean NOT NULL DEFAULT (0), "password" varchar NOT NULL, "googleId" varchar);
 CREATE TABLE IF NOT EXISTS "laptop" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "status" varchar NOT NULL DEFAULT ('pending'), "title" varchar NOT NULL, "price" integer NOT NULL, "shortDesc" varchar NOT NULL, "brand" varchar NOT NULL, "model" varchar NOT NULL, "graphicsType" varchar NOT NULL, "gpuBrand" varchar NOT NULL, "gpuModel" varchar NOT NULL, "vram" varchar NOT NULL, "backlightType" varchar NOT NULL, "processorBrand" varchar NOT NULL, "processorModel" varchar NOT NULL, "cores" integer NOT NULL, "threads" integer NOT NULL, "ram" varchar NOT NULL, "ramType" varchar NOT NULL, "storageType" varchar NOT NULL, "storageCapacity" varchar NOT NULL, "screenSize" varchar NOT NULL, "screenResolution" varchar NOT NULL, "refreshRate" varchar NOT NULL, "weight" varchar NOT NULL, "year" integer NOT NULL, "condition" varchar NOT NULL, "tag" text NOT NULL, "description" text, "images" text NOT NULL, "stockStatus" varchar NOT NULL DEFAULT ('in stock'), "userId" integer REFERENCES "user" ("id"), "isCertified" boolean NOT NULL DEFAULT (0));
 CREATE TABLE IF NOT EXISTS "favorite" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "userId" integer NOT NULL, "laptopId" integer NOT NULL, UNIQUE ("userId", "laptopId"));
+-- AI chat log, anonymous, kept 30 days (server/chat/log.server.ts). messages: JSON [{role, content}]; meta: one entry per answer.
+CREATE TABLE IF NOT EXISTS "chat" ("id" text PRIMARY KEY NOT NULL, "createdAt" text NOT NULL, "updatedAt" text NOT NULL, "page" text NOT NULL DEFAULT '', "messages" text NOT NULL, "meta" text NOT NULL DEFAULT '[]');
+CREATE INDEX IF NOT EXISTS "chat_updatedAt" ON "chat" ("updatedAt");
+-- Thumbs on an answer: chat id, index of the answer in its messages, up or down. One vote per answer, the last one wins.
+CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer NOT NULL, "up" boolean NOT NULL, "at" text NOT NULL, PRIMARY KEY ("chatId", "n"));
 `);
 
 type Row = Record<string, any>;

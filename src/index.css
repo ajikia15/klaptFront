@@ -209,3 +209,16 @@ body {
   font-family: "Montserrat", sans-serif;
   font-optical-sizing: auto;
 }
+
+/* Kaido redesign v1 (redesign-v1/spec): light grey canvas, white cards, near-black pills. */
+@theme {
+  --color-canvas: #f2f2f2;
+  --color-ink: #111111;
+  --color-chip: #efeff0;
+  --color-mute: #8a8a8e;
+  --color-line: #e6e6e8;
+  --color-ok: #2f9e55;
+  --color-ok-bg: #e4f5e9;
+  --color-star: #f6a623;
+  --font-kd: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+}

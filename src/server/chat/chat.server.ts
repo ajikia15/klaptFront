@@ -1,0 +1,254 @@
+// The shop's AI chat, ported from norchi's Liberta (app/lib/liberta): input validation, the stock list, the
+// Anthropic request, card codes, and the provider seam. Same env vars as Liberta. No DB writes here (log.server.ts).
+import { z } from "zod";
+import { db, toLaptop } from "../db.server.ts";
+import type { LaptopT } from "@/interfaces/laptopT";
+import { PROMPT } from "./prompt.ts";
+
+export const TURNS = 10; // user turns per chat; a new chat starts fresh
+export const MAX = 500; // characters in a new message
+
+export const enabled = () => process.env.LIBERTA_ENABLED !== "0";
+
+const Msg = z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(4000) });
+export const Body = z.object({
+  messages: z
+    .array(Msg)
+    .min(1)
+    .max(TURNS * 2 - 1)
+    .refine((m) => m.every((x, i) => x.role === (i % 2 ? "assistant" : "user")), "roles must alternate, user first")
+    .refine((m) => m[m.length - 1].content.length <= MAX, "message too long"),
+  // Ids only: the server loads the text, so nobody can plant a fake page.
+  context: z.object({ type: z.literal("laptop"), id: z.number().int().positive() }).optional(),
+  cid: z.string().uuid().optional(), // random per conversation (log.server.ts)
+  did: z.string().uuid().optional(), // random per browser
+});
+export type Turn = z.infer<typeof Msg>;
+export type Context = NonNullable<z.infer<typeof Body>["context"]>;
+
+export const OOPS = "Something broke. Try again in a minute.";
+export const NOPE = "I can't help with that one. Ask me anything about laptops.";
+export const SLOW = "Slow down a little, try again in a minute.";
+
+// ponytail: the whole stock goes in the prompt. Fine to ~100 laptops (~10K tokens, cached); past that, give
+// the model a search tool over laptops.server.ts searchLaptops instead.
+const forSale = () =>
+  (db.prepare(`SELECT * FROM laptop WHERE status = 'approved' AND stockStatus != 'sold' ORDER BY id`).all() as Record<string, unknown>[]).map(toLaptop);
+
+export const line = (l: LaptopT) =>
+  [
+    `[l:${l.id}] ${l.title}, $${l.price}, ${l.stockStatus}, condition: ${l.condition}${l.isCertified ? ", certified" : ""}.`,
+    `${l.processorBrand} ${l.processorModel} (${l.cores} cores, ${l.threads} threads); ${l.gpuBrand} ${l.gpuModel}${l.vram ? ` ${l.vram}` : ""} (${l.graphicsType.toLowerCase()});`,
+    `${l.ram} ${l.ramType} RAM; ${l.storageCapacity} ${l.storageType}; ${l.screenSize} ${l.screenResolution} ${l.refreshRate}${l.weight ? `; ${l.weight}` : ""}${l.backlightType ? `; keyboard: ${l.backlightType}` : ""}; year ${l.year}.`,
+    l.tag?.length ? `Tags: ${l.tag.join(", ")}.` : "",
+    l.description?.en ? `Notes: ${l.description.en}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+// Where the user is, from ids only.
+export const pageFor = (ctx?: Context) => {
+  if (!ctx) return "No particular page.";
+  const row = db.prepare("SELECT * FROM laptop WHERE id = ?").get(ctx.id) as Record<string, unknown> | undefined;
+  const l = row && toLaptop(row);
+  if (!l || (row.status as string) !== "approved") return "No particular page.";
+  return l.stockStatus === "sold"
+    ? `On the page of a laptop that is already sold: ${l.title}. Don't show it as a card; offer something similar from the stock.`
+    : `On the page of [l:${l.id}] ${l.title}. "This laptop" means this one.`;
+};
+
+export const buildRequest = (messages: Turn[], page: string) => {
+  const stock = forSale();
+  const req = {
+    model: "claude-haiku-5-5",
+    max_tokens: 600,
+    stream: true,
+    // Haiku 5.5: thinking off is allowed at effort ≤ high. No temperature: any value 400s on 2026-10-21.
+    thinking: { type: "disabled" },
+    output_config: { effort: "medium" },
+    system: [
+      // Rules + stock: byte-identical until a listing changes, so one cache entry serves every chat.
+      { type: "text", text: `${PROMPT}\n\n# Stock\n${stock.map(line).join("\n") || "Nothing for sale right now."}`, cache_control: { type: "ephemeral", ttl: "1h" } },
+      // After the breakpoint: per-page text never breaks the cached prefix.
+      { type: "text", text: `# Where the user is\n${page}` },
+    ],
+    // User text can't fake a tag.
+    messages: messages.map((m) => ({ role: m.role, content: m.role === "user" ? m.content.replace(/</g, "‹") : m.content })),
+  };
+  ALLOWED.set(req, new Set(stock.map((l) => l.id)));
+  return req;
+};
+export type ChatRequest = ReturnType<typeof buildRequest>;
+const ALLOWED = new WeakMap<object, Set<number>>();
+
+// Card codes: the model writes [l:ID]; only laptops for sale reach the reader, each once, at most 3. Look-alikes
+// ([L: 3], [l:3 ]) are normalised. A code split across chunks is held back until it closes.
+export const vetCodes = (req: object, max = 3) => {
+  const ok = ALLOWED.get(req) ?? new Set<number>();
+  const seen = new Set<number>();
+  const fix = (s: string) =>
+    s.replace(/\[\s*l\s*:\s*(\d+)\s*\]/gi, (_, d: string) => {
+      const id = Number(d);
+      if (!ok.has(id) || seen.has(id) || seen.size >= max) return "";
+      seen.add(id);
+      return `[l:${id}]`;
+    });
+  let held = "";
+  return new TransformStream<string, string>({
+    transform(chunk, out) {
+      held += chunk;
+      const i = held.lastIndexOf("[");
+      const open = i >= 0 && !held.includes("]", i) && held.length - i < 16;
+      const ready = open ? held.slice(0, i) : held;
+      held = open ? held.slice(i) : "";
+      if (ready) out.enqueue(fix(ready));
+    },
+    flush(out) {
+      if (held) out.enqueue(fix(held));
+    },
+  });
+};
+export const cards = (s: string) => [...s.matchAll(/\[l:(\d+)\]/g)].map((m) => Number(m[1]));
+
+// The seam: text chunks, or a status for the route (429 slow down, 503 off / no credit).
+export type Answer = (req: ChatRequest, signal: AbortSignal) => Promise<ReadableStream<string> | 429 | 503>;
+
+// Per-turn numbers for the log, content-free: tokens (input, output, cache read, cache write), stop reason,
+// the provider error class, a retry, which provider answered.
+export type Meter = { in?: number; out?: number; cr?: number; cw?: number; stop?: string; err?: string; retry?: string; via?: string };
+const METER = new WeakMap<object, Meter>();
+export const track = (req: object) => {
+  const m: Meter = {};
+  METER.set(req, m);
+  return m;
+};
+export const meterOf = (req: object) => METER.get(req) ?? track(req);
+type Usage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+export type StreamEvent = {
+  type: string;
+  message?: { usage?: Usage };
+  usage?: Usage;
+  delta?: { type?: string; text?: string; stop_reason?: string };
+  error?: { type?: string };
+};
+// One raw stream event: the API's SSE, or the same event inside the CLI's stream_event.
+export const meter = (m: Meter, e: StreamEvent) => {
+  const u = e.type === "message_start" ? e.message?.usage : e.type === "message_delta" ? e.usage : undefined;
+  if (u) {
+    m.in = u.input_tokens ?? m.in;
+    m.out = u.output_tokens ?? m.out;
+    m.cr = u.cache_read_input_tokens ?? m.cr;
+    m.cw = u.cache_creation_input_tokens ?? m.cw;
+  }
+  if (e.delta?.stop_reason) m.stop = e.delta.stop_reason;
+  if (e.type === "error") m.err = `stream:${e.error?.type ?? "unknown"}`;
+};
+export const errClass = (status?: number) =>
+  !status ? "net" : status === 429 ? "rate" : status >= 500 ? `down:${status}` : [400, 404, 413, 422].includes(status) ? `request:${status}` : [401, 402, 403].includes(status) ? `account:${status}` : `http:${status}`;
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((done) => {
+    const t = setTimeout(done, ms);
+    signal.addEventListener("abort", () => (clearTimeout(t), done()), { once: true });
+  });
+
+export const anthropic: Answer = async (req, signal) => {
+  const m = track(req);
+  const send = () =>
+    fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY!, "anthropic-version": "2026-10-21" },
+      body: JSON.stringify(req),
+      signal,
+    }).then(
+      (r) => {
+        if (!r.ok) r.body?.cancel().catch(() => {});
+        return r;
+      },
+      () => null,
+    );
+  let res = await send();
+  // One retry when nothing streamed yet and the fault is theirs or the line's. Never on 429.
+  if (!res?.ok && (!res?.status || res.status >= 500) && !signal.aborted) {
+    m.retry = errClass(res?.status);
+    await sleep(200 + Math.random() * 800, signal);
+    if (!signal.aborted) res = await send();
+  }
+  if (!res?.ok || !res.body) {
+    m.err = signal.aborted ? "aborted" : errClass(res?.status);
+    return res?.status === 429 ? 429 : 503;
+  }
+  let buf = "";
+  return res.body.pipeThrough(new TextDecoderStream()).pipeThrough(
+    new TransformStream<string, string>({
+      transform(chunk, out) {
+        const lines = (buf += chunk).split("\n");
+        buf = lines.pop()!;
+        for (const l of lines) {
+          if (!l.startsWith("data:")) continue;
+          let e: StreamEvent;
+          try {
+            e = JSON.parse(l.slice(5));
+          } catch {
+            continue;
+          }
+          meter(m, e);
+          if (e.type === "content_block_delta" && e.delta?.type === "text_delta") out.enqueue(e.delta.text!);
+          else if (e.type === "message_delta" && e.delta?.stop_reason === "refusal") out.enqueue(NOPE);
+          else if (e.type === "error") out.enqueue(`\n\n${OOPS}`);
+        }
+      },
+    }),
+  );
+};
+
+// No provider: word by word, so streaming, stop and cards can be tried. "/429" or "/503" returns that status.
+export const mock: Answer = async (req, signal) => {
+  const q = req.messages[req.messages.length - 1].content;
+  if (q === "/429") return 429;
+  if (q === "/503") return 503;
+  const first = [...(ALLOWED.get(req) ?? [])][0];
+  const words = `This is the demo answer, no AI is connected. Here's one we have: ${first ? `[l:${first}]` : "nothing, the shop is empty."}`.split(/(?<= )/);
+  let i = 0;
+  return new ReadableStream<string>({
+    async pull(out) {
+      await sleep(30 + Math.random() * 60, signal);
+      if (signal.aborted || i === words.length) return out.close();
+      out.enqueue(words[i++]);
+    },
+  });
+};
+
+// Who answers (Liberta's order). Hosted (Render sets RENDER): Vertex, then AI Studio, then Haiku, by which keys
+// are set. Local: the owner's own Claude Code login, never the API keys; LIBERTA_PROVIDER=mock for the demo,
+// =gemini to try Gemini locally (spends real credit, falls back to the mock).
+export async function provider(): Promise<{ answer: Answer; mode: string }> {
+  const env = process.env;
+  const hosted = !!(env.RENDER || env.VERCEL);
+  if (!hosted && !["mock", "gemini"].includes(env.LIBERTA_PROVIDER ?? "")) {
+    return { answer: (await import("./claude-code.ts")).claudeCode, mode: "claude-code" };
+  }
+  const { gemini, vertex, orElse } = await import("./gemini.ts");
+  const remote = hosted || env.LIBERTA_PROVIDER === "gemini";
+  const live = hosted && !!env.ANTHROPIC_API_KEY;
+  let answer: Answer = live ? anthropic : mock;
+  let name = live ? "haiku" : "mock";
+  if (remote && env.GEMINI_API_KEY) [answer, name] = [orElse(gemini, answer, ["gemini", name]), "gemini"];
+  if (remote && env.VERTEX_API_KEY) answer = orElse(vertex, answer, ["vertex", name]);
+  // Which one actually answered is the log's `via`.
+  return { answer, mode: hosted ? "hosted" : env.LIBERTA_PROVIDER! };
+}
+
+// Per-IP limit. ponytail: in memory, right for Render's single instance; several instances need a shared store.
+const hits = new Map<string, number[]>();
+export const limited = (ip: string, now = Date.now(), max = 8, windowMs = 60_000) => {
+  const h = (hits.get(ip) ?? []).filter((t) => now - t < windowMs);
+  h.push(now);
+  if (hits.size > 10_000) hits.clear();
+  hits.set(ip, h);
+  return h.length > max;
+};
+
+// Stored chats keep no emails or phone numbers.
+export const mask = (s: string) =>
+  s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]").replace(/(?<!\d)\+?\d(?:[\s().-]{0,2}\d){7,14}(?!\d)/g, "[phone]");

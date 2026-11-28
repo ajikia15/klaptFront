@@ -1,4 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import HomePage from "@/pages/homepage/HomePage";
+import HomeScreen from "@/kd/HomeScreen";
+import { allQ } from "@/kd/data";
 
-export const Route = createFileRoute("/")({ component: HomePage });
+export const Route = createFileRoute("/")({
+  component: HomeScreen,
+  loader: ({ context }) => context.queryClient.ensureQueryData(allQ),
+});

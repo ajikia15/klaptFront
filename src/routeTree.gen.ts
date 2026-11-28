@@ -11,16 +11,20 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
+import { Route as AskRouteImport } from './routes/ask'
+import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as AuthedAdminRouteRouteImport } from './routes/_authed/admin/route'
 import { Route as AuthedFavoritesRouteImport } from './routes/_authed/favorites'
 import { Route as AuthedProfileRouteImport } from './routes/_authed/profile'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as LaptopLaptopIdRouteImport } from './routes/laptop.$laptopId'
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
 import { Route as AuthedAdminAddListingRouteImport } from './routes/_authed/admin/add-listing'
 import { Route as AuthedAdminListingsRouteImport } from './routes/_authed/admin/listings'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
+import { Route as ApiChatFeedbackRouteImport } from './routes/api/chat.feedback'
 import { Route as AuthedAdminEditListingLaptopIdRouteImport } from './routes/_authed/admin/edit-listing.$laptopId'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
 
@@ -31,6 +35,16 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AskRoute = AskRouteImport.update({
+  id: '/ask',
+  path: '/ask',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExploreRoute = ExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -58,6 +72,11 @@ const AuthedProfileRoute = AuthedProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthedRoute,
 } as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LaptopLaptopIdRoute = LaptopLaptopIdRouteImport.update({
   id: '/laptop/$laptopId',
   path: '/laptop/$laptopId',
@@ -83,6 +102,11 @@ const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
   path: '/api/auth/google',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatFeedbackRoute = ApiChatFeedbackRouteImport.update({
+  id: '/feedback',
+  path: '/feedback',
+  getParentRoute: () => ApiChatRoute,
+} as any)
 const AuthedAdminEditListingLaptopIdRoute =
   AuthedAdminEditListingLaptopIdRouteImport.update({
     id: '/edit-listing/$laptopId',
@@ -97,29 +121,37 @@ const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ask': typeof AskRoute
+  '/explore': typeof ExploreRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/admin': typeof AuthedAdminRouteRouteWithChildren
   '/favorites': typeof AuthedFavoritesRoute
   '/profile': typeof AuthedProfileRoute
+  '/api/chat': typeof ApiChatRouteWithChildren
   '/laptop/$laptopId': typeof LaptopLaptopIdRoute
   '/admin/add-listing': typeof AuthedAdminAddListingRoute
   '/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
+  '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/admin/': typeof AuthedAdminIndexRoute
   '/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ask': typeof AskRoute
+  '/explore': typeof ExploreRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/favorites': typeof AuthedFavoritesRoute
   '/profile': typeof AuthedProfileRoute
+  '/api/chat': typeof ApiChatRouteWithChildren
   '/laptop/$laptopId': typeof LaptopLaptopIdRoute
   '/admin/add-listing': typeof AuthedAdminAddListingRoute
   '/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
+  '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/admin': typeof AuthedAdminIndexRoute
   '/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -128,15 +160,19 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
+  '/ask': typeof AskRoute
+  '/explore': typeof ExploreRoute
   '/login': typeof LoginRoute
   '/search': typeof SearchRoute
   '/_authed/admin': typeof AuthedAdminRouteRouteWithChildren
   '/_authed/favorites': typeof AuthedFavoritesRoute
   '/_authed/profile': typeof AuthedProfileRoute
+  '/api/chat': typeof ApiChatRouteWithChildren
   '/laptop/$laptopId': typeof LaptopLaptopIdRoute
   '/_authed/admin/add-listing': typeof AuthedAdminAddListingRoute
   '/_authed/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
+  '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
   '/_authed/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -145,29 +181,37 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ask'
+    | '/explore'
     | '/login'
     | '/search'
     | '/admin'
     | '/favorites'
     | '/profile'
+    | '/api/chat'
     | '/laptop/$laptopId'
     | '/admin/add-listing'
     | '/admin/listings'
     | '/api/auth/google'
+    | '/api/chat/feedback'
     | '/admin/'
     | '/admin/edit-listing/$laptopId'
     | '/api/auth/google/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ask'
+    | '/explore'
     | '/login'
     | '/search'
     | '/favorites'
     | '/profile'
+    | '/api/chat'
     | '/laptop/$laptopId'
     | '/admin/add-listing'
     | '/admin/listings'
     | '/api/auth/google'
+    | '/api/chat/feedback'
     | '/admin'
     | '/admin/edit-listing/$laptopId'
     | '/api/auth/google/callback'
@@ -175,15 +219,19 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authed'
+    | '/ask'
+    | '/explore'
     | '/login'
     | '/search'
     | '/_authed/admin'
     | '/_authed/favorites'
     | '/_authed/profile'
+    | '/api/chat'
     | '/laptop/$laptopId'
     | '/_authed/admin/add-listing'
     | '/_authed/admin/listings'
     | '/api/auth/google'
+    | '/api/chat/feedback'
     | '/_authed/admin/'
     | '/_authed/admin/edit-listing/$laptopId'
     | '/api/auth/google/callback'
@@ -192,8 +240,11 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
+  AskRoute: typeof AskRoute
+  ExploreRoute: typeof ExploreRoute
   LoginRoute: typeof LoginRoute
   SearchRoute: typeof SearchRoute
+  ApiChatRoute: typeof ApiChatRouteWithChildren
   LaptopLaptopIdRoute: typeof LaptopLaptopIdRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRouteWithChildren
 }
@@ -212,6 +263,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ask': {
+      id: '/ask'
+      path: '/ask'
+      fullPath: '/ask'
+      preLoaderRoute: typeof AskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/explore': {
+      id: '/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof ExploreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -249,6 +314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedProfileRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/laptop/$laptopId': {
       id: '/laptop/$laptopId'
       path: '/laptop/$laptopId'
@@ -283,6 +355,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/auth/google'
       preLoaderRoute: typeof ApiAuthGoogleRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/chat/feedback': {
+      id: '/api/chat/feedback'
+      path: '/feedback'
+      fullPath: '/api/chat/feedback'
+      preLoaderRoute: typeof ApiChatFeedbackRouteImport
+      parentRoute: typeof ApiChatRoute
     }
     '/_authed/admin/edit-listing/$laptopId': {
       id: '/_authed/admin/edit-listing/$laptopId'
@@ -333,6 +412,17 @@ const AuthedRouteChildren: AuthedRouteChildren = {
 const AuthedRouteWithChildren =
   AuthedRoute._addFileChildren(AuthedRouteChildren)
 
+interface ApiChatRouteChildren {
+  ApiChatFeedbackRoute: typeof ApiChatFeedbackRoute
+}
+
+const ApiChatRouteChildren: ApiChatRouteChildren = {
+  ApiChatFeedbackRoute: ApiChatFeedbackRoute,
+}
+
+const ApiChatRouteWithChildren =
+  ApiChatRoute._addFileChildren(ApiChatRouteChildren)
+
 interface ApiAuthGoogleRouteChildren {
   ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
 }
@@ -348,8 +438,11 @@ const ApiAuthGoogleRouteWithChildren = ApiAuthGoogleRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
+  AskRoute: AskRoute,
+  ExploreRoute: ExploreRoute,
   LoginRoute: LoginRoute,
   SearchRoute: SearchRoute,
+  ApiChatRoute: ApiChatRouteWithChildren,
   LaptopLaptopIdRoute: LaptopLaptopIdRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRouteWithChildren,
 }

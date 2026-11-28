@@ -14,8 +14,7 @@ import type { User } from "@/interfaces/userT";
 import { getCurrentUser } from "@/server/auth";
 import i18n from "@/i18n";
 import { AuthProvider } from "@/context/AuthContext";
-import Navbar from "@/components/navbar/Navbar";
-import Footer from "@/components/Footer";
+import Chat from "@/components/chat/Chat";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "@/index.css?url";
 
@@ -59,12 +58,12 @@ function RootDocument({ children }: { children: ReactNode }) {
   return (
     <html
       lang={lang}
-      className="scrollbar-thin scrollbar-thumb-neutral-600 scrollbar-track-transparent"
+      className="bg-canvas"
     >
       <head>
         <HeadContent />
       </head>
-      <body className="dark">
+      <body>
         {children}
         <Scripts />
       </body>
@@ -79,12 +78,11 @@ function RootComponent() {
   return (
     <I18nextProvider i18n={i18nInstance}>
       <AuthProvider>
-        <div className="min-h-screen bg-neutral-900 text-neutral-100">
-          <Navbar />
+        <div className="min-h-screen bg-canvas font-kd text-ink antialiased">
           <main>
             <Outlet />
           </main>
-          <Footer />
+          <Chat />
         </div>
       </AuthProvider>
       <Toaster />
