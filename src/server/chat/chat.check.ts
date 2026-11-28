@@ -37,7 +37,7 @@ const run = async (chunks: string[]) => {
   for (let x; !(x = await r.read()).done; ) s += x.value;
   return s;
 };
-assert.equal(await run(["Try [l", ":1] or [L: 2 ]", " not [l:3] [l:99] [l:1]."]), "Try [l:1] or [l:2] not   .");
+assert.equal(await run(["Try [l", ":1] or [L: 2 ]", " not [l:3] [l:99], the [l:1]."]), "Try [l:1] or [l:2] not  , the [l:1].");
 assert.equal(await run(["Times [1:30] and [", "x] stay [l:4"]), "Times [1:30] and [x] stay [l:4");
 assert.deepEqual(C.cards("a [l:1] b [l:4]"), [1, 4]);
 

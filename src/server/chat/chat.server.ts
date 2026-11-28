@@ -80,7 +80,8 @@ export const buildRequest = async (messages: Turn[], page: string) => {
 export type ChatRequest = Awaited<ReturnType<typeof buildRequest>>;
 const ALLOWED = new WeakMap<object, Set<number>>();
 
-// Card codes: the model writes [l:ID]; only laptops for sale reach the reader, each once, at most 3. Look-alikes
+// Card codes: the model writes [l:ID]; only laptops for sale reach the reader, at most 3 different ones (a repeat stays:
+// it shows as the name again, the page draws one card per laptop). Look-alikes
 // ([L: 3], [l:3 ]) are normalised. A code split across chunks is held back until it closes.
 export const vetCodes = (req: object, max = 3) => {
   const ok = ALLOWED.get(req) ?? new Set<number>();
@@ -88,7 +89,7 @@ export const vetCodes = (req: object, max = 3) => {
   const fix = (s: string) =>
     s.replace(/\[\s*l\s*:\s*(\d+)\s*\]/gi, (_, d: string) => {
       const id = Number(d);
-      if (!ok.has(id) || seen.has(id) || seen.size >= max) return "";
+      if (!ok.has(id) || (!seen.has(id) && seen.size >= max)) return "";
       seen.add(id);
       return `[l:${id}]`;
     });
