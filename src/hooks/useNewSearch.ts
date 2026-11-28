@@ -1,40 +1,7 @@
 import { useSearch, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { PaginatedLaptops } from "../interfaces/PaginatedLaptops";
-import { searchRoute } from "../router";
 import { useCallback, useMemo, useState } from "react";
-import { apiRequest } from "@/services/api";
-
-interface FilterOption {
-  value: string;
-  disabled: boolean;
-}
-
-interface FilterOptions {
-  brands: FilterOption[];
-  gpuModels: FilterOption[];
-  processorModels: FilterOption[];
-  ramTypes: FilterOption[];
-  ram: FilterOption[];
-  storageTypes: FilterOption[];
-  storageCapacity: FilterOption[];
-  stockStatuses: FilterOption[];
-  screenSizes: FilterOption[];
-  screenResolutions: FilterOption[];
-  processorBrands: FilterOption[];
-  gpuBrands: FilterOption[];
-  graphicsTypes: FilterOption[];
-  backlightTypes: FilterOption[];
-  refreshRates: FilterOption[];
-  vram: FilterOption[];
-  years: FilterOption[];
-  models: FilterOption[];
-  tags: FilterOption[];
-  priceRange: {
-    min: number;
-    max: number;
-  };
-}
+import { getFilterOptions, searchLaptops } from "@/server/laptops";
 
 type FilterCategory =
   | "brand"
@@ -60,11 +27,11 @@ type FilterCategory =
   | "minPrice"
   | "maxPrice";
 
-export function useNewSearch(userId?: number) {
-  const search = useSearch({ from: searchRoute.id }) as {
+export function useNewSearch() {
+  const search = useSearch({ from: "/search" }) as {
     term?: string;
   } & Record<string, any>;
-  const navigate = useNavigate({ from: searchRoute.id });
+  const navigate = useNavigate({ from: "/search" });
 
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(9); // Set limit to 9
@@ -210,48 +177,22 @@ export function useNewSearch(userId?: number) {
     [navigate]
   );
 
-  // Prepare and memoize the query string for API calls
-  const queryString = useMemo(() => {
-    const params = new URLSearchParams();
-
-    // Add search term
-    if (term) {
-      params.append("term", term);
-    }
-
-    // Add all filter parameters - use sortedFilterEntries to avoid recomputing
-    sortedFilterEntries.forEach(([key, values]) => {
-      if (Array.isArray(values)) {
-        values.forEach((value) => {
-          params.append(key, value);
-        });
-      }
-    });
-
-    // Add userId if provided
-    if (userId !== undefined) {
-      params.append("userId", userId.toString());
-    }
-
-    // Use minPrice/maxPrice instead of priceMin/priceMax
-    if (filters.minPrice) params.set("minPrice", filters.minPrice as string);
-    if (filters.maxPrice) params.set("maxPrice", filters.maxPrice as string);
-
-    params.set("page", String(page));
-    params.set("limit", String(limit));
-
-    return params.toString();
-  }, [term, sortedFilterEntries, userId, filters, page, limit]);
+  // Server fn input; zod on the server wraps single values and coerces numbers.
+  // "tags" is the URL key, the server filter is "tag".
+  const searchInput = useMemo(() => {
+    const { tags, ...rest } = filters;
+    return { ...rest, tag: tags, term: term || undefined };
+  }, [filters, term]);
 
   // Simplified and flattened query keys - more efficient for React Query's cache comparison
   const filterQueryKey = useMemo(
-    () => ["filterOptions", term, userId, filterEntriesKey],
-    [term, userId, filterEntriesKey]
+    () => ["filterOptions", term, filterEntriesKey],
+    [term, filterEntriesKey]
   );
 
   const laptopQueryKey = useMemo(
-    () => ["laptopSearch", term, userId, filterEntriesKey],
-    [term, userId, filterEntriesKey]
+    () => ["laptopSearch", term, filterEntriesKey],
+    [term, filterEntriesKey]
   );
 
   // Consistent caching settings for both queries
@@ -268,15 +209,9 @@ export function useNewSearch(userId?: number) {
     isFetched: isFilterFetched,
     isPending: isFilterPending,
     isRefetching: isFilterRefetching,
-  } = useQuery<FilterOptions, Error>({
+  } = useQuery({
     queryKey: filterQueryKey,
-    queryFn: async () => {
-      const response = await apiRequest(`/laptops/filters?${queryString}`);
-      if (response.error) {
-        throw new Error("Failed to fetch filter options: " + response.error);
-      }
-      return response.data as FilterOptions;
-    },
+    queryFn: () => getFilterOptions({ data: searchInput }),
     ...cacheConfig,
   });
 
@@ -289,15 +224,9 @@ export function useNewSearch(userId?: number) {
     isFetched,
     isPending,
     isRefetching,
-  } = useQuery<PaginatedLaptops, Error>({
-    queryKey: laptopQueryKey.concat([page, limit]),
-    queryFn: async (): Promise<PaginatedLaptops> => {
-      const response = await apiRequest(`/laptops/search?${queryString}`);
-      if (response.error) {
-        throw new Error("Failed to search laptops: " + response.error);
-      }
-      return response.data as PaginatedLaptops;
-    },
+  } = useQuery({
+    queryKey: [...laptopQueryKey, page, limit],
+    queryFn: () => searchLaptops({ data: { ...searchInput, page, limit } }),
     ...cacheConfig,
   });
 

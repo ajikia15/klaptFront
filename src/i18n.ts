@@ -30,29 +30,14 @@ const resources = {
       termsOfService: "Terms of Service",
       cookiePolicy: "Cookie Policy",
       allRightsReserved: "All rights reserved.",
-      myLaptops: "My Laptops",
-      addNew: "Add New",
-      title: "Title",
       price: "Price",
-      status: "Status",
-      actions: "Actions",
       loading: "Loading...",
       errorLoadingLaptops: "Error Loading Laptops",
-      errorLoadingLaptopsDesc:
-        "We encountered a problem while fetching your laptop listings.",
-      youHaventPosted: "You haven't posted any laptops yet.",
-      createYourFirstListing: "Create Your First Listing",
-      view: "View",
-      edit: "Edit",
-      delete: "Delete",
       accountSettings: "Account Settings",
       manageAccountSettings: "Manage your account settings and preferences",
       comingSoon: "Coming Soon",
       accountSettingsDev:
         "Account settings functionality is currently under development",
-      systemSettings: "System Settings",
-      configureSystem: "Configure system parameters and features",
-      systemConfigSoon: "System configuration tools coming soon...",
       profileInformation: "Profile Information",
       username: "Username",
       emailAddress: "Email Address",
@@ -93,7 +78,6 @@ const resources = {
       upTo: "Up to",
       off: "off",
       signIn: "Sign In",
-      createAccount: "Create Account",
       footerDesc:
         "Premium gaming and professional laptops with cutting-edge technology. Find the perfect device for your computing needs.",
       rtx4090: "RTX 4090",
@@ -194,7 +178,6 @@ const resources = {
         profile: "Profile",
         logout: "Logout",
         signIn: "Sign In",
-        createAccount: "Create Account",
         closeMenu: "Close Menu",
         chooseLanguage: "Choose Language",
         close: "Close",
@@ -305,7 +288,6 @@ const resources = {
         profile: "პროფილი",
         logout: "გასვლა",
         signIn: "შესვლა",
-        createAccount: "ანგარიშის შექმნა",
         closeMenu: "მენიუს დახურვა",
         chooseLanguage: "ენის არჩევა",
         close: "დახურვა",
@@ -417,7 +399,6 @@ const resources = {
         profile: "Профиль",
         logout: "Выйти",
         signIn: "Войти",
-        createAccount: "Создать аккаунт",
         closeMenu: "Закрыть меню",
         chooseLanguage: "Выбрать язык",
         close: "Закрыть",
@@ -436,6 +417,14 @@ i18n
       escapeValue: false,
     },
     supportedLngs: ["en", "ka", "ru"],
+    // SSR: the server picks the language (cookie, then Accept-Language) and renders it into
+    // <html lang>; the client reads it back from there, so both sides always agree.
+    detection: { order: ["htmlTag"], caches: ["cookie"], lookupCookie: "lng", cookieMinutes: 525600 },
   });
+
+// Keep <html lang> current so later client navigations keep the chosen language.
+if (typeof document !== "undefined") {
+  i18n.on("languageChanged", (lng) => (document.documentElement.lang = lng));
+}
 
 export default i18n;

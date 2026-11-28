@@ -22,41 +22,8 @@ export const useToasts = () => {
       toast("You must be logged in for this action.", {
         action: {
           label: "Login",
-          onClick: () => navigate({ to: "/auth" }),
+          onClick: () => navigate({ to: "/login" }),
         },
-        position: "top-right",
-        classNames: commonClassNames,
-      });
-    },
-
-    // Success toasts
-    loginSuccessToast: () => {
-      toast.success("Login successful", {
-        description: "Welcome back to KLaptop.",
-        position: "top-right",
-        classNames: commonClassNames,
-      });
-    },
-
-    registerSuccessToast: () => {
-      toast.success("Account created successfully!", {
-        description: "Welcome to KLaptop.",
-        position: "top-right",
-        classNames: commonClassNames,
-      });
-    },
-
-    userUpdateSuccessToast: () => {
-      toast.success("User updated successfully!", {
-        description: "Your username has been updated.",
-        position: "top-right",
-        classNames: commonClassNames,
-      });
-    },
-
-    userUpdateErrorToast: (message: string) => {
-      toast.error("Error", {
-        description: message,
         position: "top-right",
         classNames: commonClassNames,
       });

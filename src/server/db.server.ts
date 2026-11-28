@@ -1,0 +1,49 @@
+// ponytail: node:sqlite (stdlib, no ORM). Schema mirrors the old TypeORM tables so the
+// existing db.sqlite keeps working. Move to Postgres = swap this file + the raw SQL.
+import { DatabaseSync } from "node:sqlite";
+import type { LaptopT } from "@/interfaces/laptopT";
+import type { User } from "@/interfaces/userT";
+
+export const db = new DatabaseSync(process.env.DB_PATH ?? "db.sqlite");
+
+db.exec(`
+PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS "user" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "username" varchar NOT NULL UNIQUE, "email" varchar NOT NULL, "admin" boolean NOT NULL DEFAULT (0), "password" varchar NOT NULL, "googleId" varchar);
+CREATE TABLE IF NOT EXISTS "laptop" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "status" varchar NOT NULL DEFAULT ('pending'), "title" varchar NOT NULL, "price" integer NOT NULL, "shortDesc" varchar NOT NULL, "brand" varchar NOT NULL, "model" varchar NOT NULL, "graphicsType" varchar NOT NULL, "gpuBrand" varchar NOT NULL, "gpuModel" varchar NOT NULL, "vram" varchar NOT NULL, "backlightType" varchar NOT NULL, "processorBrand" varchar NOT NULL, "processorModel" varchar NOT NULL, "cores" integer NOT NULL, "threads" integer NOT NULL, "ram" varchar NOT NULL, "ramType" varchar NOT NULL, "storageType" varchar NOT NULL, "storageCapacity" varchar NOT NULL, "screenSize" varchar NOT NULL, "screenResolution" varchar NOT NULL, "refreshRate" varchar NOT NULL, "weight" varchar NOT NULL, "year" integer NOT NULL, "condition" varchar NOT NULL, "tag" text NOT NULL, "description" text, "images" text NOT NULL, "stockStatus" varchar NOT NULL DEFAULT ('in stock'), "userId" integer REFERENCES "user" ("id"), "isCertified" boolean NOT NULL DEFAULT (0));
+CREATE TABLE IF NOT EXISTS "favorite" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "userId" integer NOT NULL, "laptopId" integer NOT NULL, UNIQUE ("userId", "laptopId"));
+`);
+
+type Row = Record<string, any>;
+
+const split = (s: string | null) => (s ? s.split(",").filter(Boolean) : []);
+
+// DB row -> LaptopT. tag/images were TypeORM simple-array (comma joined), description simple-json.
+export function toLaptop(r: Row): LaptopT {
+  return {
+    ...r,
+    tag: split(r.tag),
+    images: split(r.images),
+    description: r.description ? JSON.parse(r.description) : {},
+    isCertified: !!r.isCertified,
+  } as LaptopT;
+}
+
+// LaptopT (partial) -> DB column values.
+export function fromLaptop(l: Partial<LaptopT>): Row {
+  const out: Row = { ...l };
+  if (l.tag) out.tag = l.tag.join(",");
+  if (l.images) out.images = l.images.join(",");
+  if (l.description) out.description = JSON.stringify(l.description);
+  if (l.isCertified !== undefined) out.isCertified = l.isCertified ? 1 : 0;
+  delete out.id;
+  return out;
+}
+
+// ponytail: admin = email listed in ADMIN_EMAILS (comma-separated, case-insensitive).
+// The old `admin` column is ignored. Never returns the password hash.
+export const isAdminEmail = (email: string, list = process.env.ADMIN_EMAILS ?? "") =>
+  !!email && list.split(",").some((e) => e.trim().toLowerCase() === email.toLowerCase());
+
+export function toUser(r: Row): User {
+  return { id: r.id, email: r.email, username: r.username, admin: isAdminEmail(r.email) };
+}

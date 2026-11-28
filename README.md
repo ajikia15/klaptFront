@@ -1,9 +1,28 @@
 # DG Peaks Laptop Marketplace
 
-A full-stack laptop marketplace application currently in development for a private business. The project demonstrates modern web development practices with React and NestJS, featuring complex search functionality, role-based authentication, and a comprehensive admin system.
+A full-stack laptop marketplace application currently in development for a private business. It is a single TanStack Start app (server-rendered React + server functions + SQLite), featuring complex search functionality, Google sign-in, and a comprehensive admin system.
 
-**Live Demo:** [Kaido.netlify.app](https://Kaido.netlify.app/)  
-**Backend Repository:** [github.com/ajikia15/klaptBack](https://github.com/ajikia15/klaptBack)
+## Running locally
+
+Requires Node 22.13+ (uses the built-in `node:sqlite`).
+
+```bash
+npm install
+cp .env.example .env   # fill in what you need
+npm run dev            # http://localhost:5173
+npm run build          # production build into dist/
+npm start              # serve the build (srvx, reads PORT and .env)
+npm run typecheck
+```
+
+## Deploying
+
+The build is one Node server (pages, server functions and `/api/auth/*` routes). On Render (or any Node host):
+
+- Build command: `npm install && npm run build`
+- Start command: `npm start` (listens on `PORT`)
+- Environment: `SESSION_SECRET` (required in production), `DB_PATH`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `ADMIN_EMAILS`, `VITE_IMGBB_API_KEY` (needed at build time). See `.env.example`.
+- Attach a persistent disk and point `DB_PATH` at a file on it (e.g. `/var/data/db.sqlite`), otherwise the database is lost on every deploy.
 
 ## Technical Architecture
 
@@ -22,24 +41,21 @@ The search system demonstrates complex state synchronization between URL paramet
 
 ### Authentication & Authorization
 
-Built with JWT-based authentication featuring:
+Google sign-in only (`/api/auth/google`), kept in an HMAC-signed session cookie:
 
-- **Role-based access control** with admin/user permissions
-- **Protected route components** with automatic redirects
-- **Google OAuth integration** for streamlined user onboarding
-- **Context-based auth state** management across the application
+- **Admin = env**: emails listed in `ADMIN_EMAILS` (comma-separated, case-insensitive) are admins and post the listings; everyone else signs in only to keep favorites
+- **Route guards** in `beforeLoad` (server-side redirects for protected and admin routes)
 
 ### Content Management System
 
 Comprehensive admin dashboard including:
 
 - **Content moderation workflows** for approving/rejecting user submissions
-- **User management system** with role promotion and account controls
 - **Batch operations** for efficient content administration
 
 ### Frontend Engineering Highlights
 
-- **TanStack Router** implementation with type-safe routing and search parameters
+- **TanStack Start** with file-based, type-safe routing (`src/routes/`) and SSR
 - **Custom React hooks** for search, authentication, and data management
 - **Optimistic UI updates** for improved perceived performance
 - **Responsive design** with mobile-first approach using Tailwind CSS
@@ -47,18 +63,9 @@ Comprehensive admin dashboard including:
 
 ## Tech Stack
 
-**Frontend:**
-
 - React 19 + TypeScript
-- TanStack Router & Query
+- TanStack Start, Router & Query
 - Tailwind CSS + Radix UI
 - Vite build system
-- i18next for internationalization
-
-**Backend:**
-
-- NestJS + TypeScript
-- JWT authentication with Passport
-- TypeORM with SQLite
-- Class-validator for request validation
-- Google OAuth integration
+- i18next for internationalization (language kept in a `lng` cookie so SSR and the client agree)
+- SQLite via `node:sqlite`, signed-cookie sessions, Google OAuth

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { LaptopT } from "../interfaces/laptopT";
+import { getLaptop } from "@/server/laptops";
 import { useState, useCallback, useEffect } from "react";
 import { CpuIcon } from "../assets/Icons";
 import { GpuIcon } from "../assets/Icons";
@@ -62,18 +62,9 @@ export default function LaptopDetailPage() {
     data: laptop,
     isLoading,
     error,
-  } = useQuery<LaptopT>({
+  } = useQuery({
     queryKey: ["laptop", laptopId],
-    queryFn: async () => {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/laptops/${laptopId}`,
-        { credentials: "include" }
-      );
-      if (!response.ok) {
-        throw new Error("Failed to fetch laptop details");
-      }
-      return response.json();
-    },
+    queryFn: () => getLaptop({ data: { id: Number(laptopId) } }),
   });
 
   // Replace loading spinner with skeleton loader

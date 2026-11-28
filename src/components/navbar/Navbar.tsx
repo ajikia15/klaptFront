@@ -11,7 +11,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useToasts } from "@/assets/Toasts";
 import {
   Drawer,
   DrawerClose,
@@ -38,7 +37,6 @@ const LANGUAGES = [
 export default function Navbar() {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
-  const { unauthorizedToast } = useToasts();
 
   // Placeholder for language state (to be replaced with i18n logic)
   const [lang, setLang] = useState("en");
@@ -105,18 +103,14 @@ export default function Navbar() {
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <Link
-            to={isAuthenticated ? "/add-listing" : "/"}
-            onClick={isAuthenticated ? undefined : () => unauthorizedToast()}
-            className=""
-            aria-label={isAuthenticated ? t("createPost") : t("signIn")}
-            title={isAuthenticated ? t("createPost") : t("signIn")}
-          >
-            <Button className="" variant={"outline"}>
-              {t("createPost")}
-              <Plus />
-            </Button>
-          </Link>
+          {user?.admin && (
+            <Link to="/admin/add-listing" title={t("createPost")}>
+              <Button variant={"outline"}>
+                {t("createPost")}
+                <Plus />
+              </Button>
+            </Link>
+          )}
 
           {isAuthenticated ? (
             <>
@@ -164,18 +158,11 @@ export default function Navbar() {
               </DropdownMenu>
             </>
           ) : (
-            <>
-              <Link to="/login">
-                <Button variant={"outline"} className="">
-                  {t("navbar.signIn")}
-                </Button>
-              </Link>
-              <Link to="/register">
-                <Button className="font-bold">
-                  {t("navbar.createAccount")}
-                </Button>
-              </Link>
-            </>
+            <Link to="/login">
+              <Button variant={"outline"} className="">
+                {t("navbar.signIn")}
+              </Button>
+            </Link>
           )}
         </div>
 
@@ -249,15 +236,17 @@ export default function Navbar() {
                 <div className="grid gap-3">
                   {isAuthenticated ? (
                     <>
-                      <DrawerClose asChild>
-                        <Link
-                          to="/add-listing"
-                          className="flex items-center rounded-lg bg-neutral-800 px-4 py-3.5 text-white"
-                        >
-                          <Plus size={18} className="mr-3" />
-                          {t("createPost")}
-                        </Link>
-                      </DrawerClose>
+                      {user?.admin && (
+                        <DrawerClose asChild>
+                          <Link
+                            to="/admin/add-listing"
+                            className="flex items-center rounded-lg bg-neutral-800 px-4 py-3.5 text-white"
+                          >
+                            <Plus size={18} className="mr-3" />
+                            {t("createPost")}
+                          </Link>
+                        </DrawerClose>
+                      )}
 
                       <DrawerClose asChild>
                         <Link
@@ -331,32 +320,6 @@ export default function Navbar() {
                             <line x1="15" y1="12" x2="3" y2="12"></line>
                           </svg>
                           {t("navbar.signIn")}
-                        </Link>
-                      </DrawerClose>
-
-                      <DrawerClose asChild>
-                        <Link
-                          to="/register"
-                          className="flex items-center rounded-lg bg-gradient-to-r from-purple-600 to-primary-600 px-4 py-3.5 text-center text-white shadow-md"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="mr-3"
-                          >
-                            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="8.5" cy="7" r="4"></circle>
-                            <line x1="20" y1="8" x2="20" y2="14"></line>
-                            <line x1="23" y1="11" x2="17" y2="11"></line>
-                          </svg>
-                          {t("navbar.createAccount")}
                         </Link>
                       </DrawerClose>
                     </>

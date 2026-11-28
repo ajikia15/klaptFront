@@ -24,3 +24,10 @@ dist-ssr
 *.sw?
 src/components/navbar/search.html
 src/components/navbar/searchbar.css
+
+# TanStack Start (build output goes to dist/, ignored above)
+.tanstack
+.env
+
+# local database (user data)
+db.sqlite

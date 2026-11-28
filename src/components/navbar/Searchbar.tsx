@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTypingEffect } from '../../hooks/useTypingEffect';
 import { Button } from '../ui/button';
+import { getRandomLaptopTitle } from '@/server/laptops';
 
 interface SearchbarProps {
   fullScreen?: boolean;
@@ -16,17 +17,7 @@ export default function Searchbar({ fullScreen = false }: SearchbarProps) {
 
   const { data: randomLaptopName } = useQuery({
     queryKey: ['randomLaptop'],
-    queryFn: async () => {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/laptops/random`,
-        { credentials: 'include' },
-      );
-      if (!response.ok) {
-        throw new Error('Failed to fetch random laptop');
-      }
-      const data = await response.json();
-      return data.title;
-    },
+    queryFn: async () => (await getRandomLaptopTitle())?.title ?? '',
   });
 
   const placeholder = useTypingEffect('Search...', randomLaptopName, {

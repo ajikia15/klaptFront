@@ -18,7 +18,7 @@ import AnimatedStatsSection from "@/pages/homepage/AnimatedStatsSection";
 import SpecialDealsSection from "@/pages/homepage/SpecialDealsSection";
 import BrandShowcaseSection from "@/pages/homepage/BrandShowcaseSection";
 import TestimonialsSection from "@/pages/homepage/TestimonialsSection";
-import { PaginatedLaptops } from "@/interfaces/PaginatedLaptops";
+import { listLaptops } from "@/server/laptops";
 import { useTranslation } from "react-i18next";
 import Hero from "./hero/Hero";
 
@@ -60,17 +60,9 @@ export default function HomePage() {
     data: paginated,
     isLoading,
     error,
-  } = useQuery<PaginatedLaptops>({
+  } = useQuery({
     queryKey: ["laptops"],
-    queryFn: async () => {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/laptops`, {
-        credentials: "include",
-      });
-      if (!response.ok) {
-        throw new Error("Failed to fetch laptops");
-      }
-      return response.json();
-    },
+    queryFn: () => listLaptops({ data: {} }),
   });
 
   const laptops = paginated?.data ?? [];

@@ -1,83 +1,35 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { FavoriteT } from "@/interfaces/favoriteT";
 import { useAuth } from "@/context/AuthContext";
-import { apiRequest } from "@/services/api";
+import { addFavorite, isFavorite, listMyFavorites, removeFavorite } from "@/server/favorites";
 
 export function useFavoriteStatus(laptopId: number) {
-  return useQuery<FavoriteT | null>({
+  return useQuery({
     queryKey: ["favorites", laptopId],
-    queryFn: async () => {
-      const response = await apiRequest(
-        `/favorites/${encodeURIComponent(laptopId)}`
-      );
-      if (response.error) {
-        if (response.statusCode === 404) {
-          return null;
-        }
-        throw new Error("Failed to fetch favorites: " + response.error);
-      }
-      return response.data as FavoriteT | null;
-    },
-    staleTime: 0,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
+    queryFn: () => isFavorite({ data: { laptopId } }),
+    enabled: laptopId > 0,
   });
 }
 
+// Full laptops, not just ids.
 export function useListFavorites() {
   const { isAuthenticated } = useAuth();
-
-  return useQuery<FavoriteT[]>({
+  return useQuery({
     queryKey: ["favorites"],
-    queryFn: async () => {
-      const response = await apiRequest(`/favorites`);
-      if (response.error) {
-        throw new Error("Failed to fetch favorites: " + response.error);
-      }
-      return response.data as FavoriteT[];
-    },
+    queryFn: () => listMyFavorites(),
     enabled: isAuthenticated,
   });
 }
 
-export function useAddToFavorites() {
+function useToggle(fn: typeof addFavorite | typeof removeFavorite) {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: async (laptopId: number) => {
-      const response = await apiRequest(`/favorites`, {
-        method: "POST",
-        body: JSON.stringify({ laptopId }),
-      });
-      if (response.error) {
-        throw new Error("Failed to add to favorites: " + response.error);
-      }
-    },
-    onSuccess: (_, laptopId) => {
-      queryClient.invalidateQueries({ queryKey: ["favorites"] });
-      queryClient.invalidateQueries({ queryKey: ["favorites", laptopId] });
+    mutationFn: (laptopId: number) => fn({ data: { laptopId } }),
+    onSuccess: (favorite, laptopId) => {
+      queryClient.setQueryData(["favorites", laptopId], favorite);
+      queryClient.invalidateQueries({ queryKey: ["favorites"], exact: true });
     },
   });
 }
 
-export function useRemoveFromFavorites() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (laptopId: number) => {
-      const response = await apiRequest(
-        `/favorites/${encodeURIComponent(laptopId)}`,
-        {
-          method: "DELETE",
-        }
-      );
-      if (response.error) {
-        throw new Error("Failed to remove from favorites: " + response.error);
-      }
-    },
-    onSuccess: (_, laptopId) => {
-      queryClient.setQueryData(["favorites", laptopId], null); // Set status to null immediately
-      queryClient.invalidateQueries({ queryKey: ["favorites"] });
-    },
-  });
-}
+export const useAddToFavorites = () => useToggle(addFavorite);
+export const useRemoveFromFavorites = () => useToggle(removeFavorite);

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-export function useImageManagement() {
-  const [uploadedImages, setUploadedImages] = useState<string[]>([]);
+export function useImageManagement(initial: string[] = []) {
+  const [uploadedImages, setUploadedImages] = useState(initial);
   const [uploadingImages, setUploadingImages] = useState(false);
   const [imageLink, setImageLink] = useState("");
 
@@ -55,7 +55,6 @@ export function useImageManagement() {
 
   return {
     uploadedImages,
-    setUploadedImages, // Expose the setter function for EditListingPage
     uploadingImages,
     imageLink,
     setImageLink,

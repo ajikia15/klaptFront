@@ -73,9 +73,9 @@ interface FilterOptionsType {
   screenSizes?: FilterOption[];
   storageTypes?: FilterOption[];
   storageCapacity?: FilterOption[];
-  ramType?: FilterOption[];
-  screenResolution?: FilterOption[];
-  stockStatus?: FilterOption[];
+  ramTypes?: FilterOption[];
+  screenResolutions?: FilterOption[];
+  stockStatuses?: FilterOption[];
   priceRange?: { min: number; max: number };
   gpuBrands?: FilterOption[];
   processorBrands?: FilterOption[];
@@ -279,7 +279,7 @@ export default function SearchPage() {
     {
       title: "RAM Type",
       filterKey: "ramType" as FilterKey,
-      optionsKey: "ramType" as OptionsKey,
+      optionsKey: "ramTypes" as OptionsKey,
       isPrimary: false,
     },
     {
@@ -315,7 +315,7 @@ export default function SearchPage() {
     {
       title: "Screen Resolution",
       filterKey: "screenResolution" as FilterKey,
-      optionsKey: "screenResolution" as OptionsKey,
+      optionsKey: "screenResolutions" as OptionsKey,
       isPrimary: false,
     },
     {
@@ -327,7 +327,7 @@ export default function SearchPage() {
     {
       title: "Stock Status",
       filterKey: "stockStatus" as FilterKey,
-      optionsKey: "stockStatus" as OptionsKey,
+      optionsKey: "stockStatuses" as OptionsKey,
       isPrimary: false,
     },
     {

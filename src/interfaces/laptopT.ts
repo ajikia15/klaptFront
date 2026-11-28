@@ -1,7 +1,7 @@
 export type Description = {
-  en: string;
-  ka: string;
-  ru: string;
+  en?: string;
+  ka?: string;
+  ru?: string;
 };
 
 export type LaptopT = {
@@ -33,8 +33,7 @@ export type LaptopT = {
   images: string[];
   tag?: string[];
   stockStatus: "reserved" | "sold" | "in stock";
-  status: "approved" | "pending" | "rejected" | "archived";
   userId: number;
-  condition: "new" | "used" | "refurbished";
+  condition: "new" | "like-new" | "used" | "damaged";
   isCertified: boolean;
 };

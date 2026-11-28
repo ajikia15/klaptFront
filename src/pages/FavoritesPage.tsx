@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useListFavorites } from "@/hooks/useFavorites";
+import { LaptopCard } from "@/components/LaptopCard";
 
 export default function FavoritesPage() {
   const { data: favorites, isLoading, error, refetch } = useListFavorites();
@@ -29,5 +30,11 @@ export default function FavoritesPage() {
     );
   }
 
-  return <pre>{JSON.stringify(favorites, null, 2)}</pre>;
+  return (
+    <div className="container mx-auto grid grid-cols-1 gap-6 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3">
+      {favorites.map((laptop) => (
+        <LaptopCard key={laptop.id} isAuthenticated {...laptop} />
+      ))}
+    </div>
+  );
 }

@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react';
 import { LaptopCard } from './LaptopCard';
 import { useTranslation } from 'react-i18next';
+import { getLaptop } from '@/server/laptops';
 
-async function fetchLaptop(id: number) {
-  const response = await fetch(
-    `${import.meta.env.VITE_API_URL}/laptops/${id}`,
-    { credentials: 'include' },
-  );
-  if (!response.ok) throw new Error('Failed to fetch laptop');
-  return response.json();
-}
+const fetchLaptop = (id: number) => getLaptop({ data: { id } });
 
 export default function QuickCompare() {
   const { t } = useTranslation();

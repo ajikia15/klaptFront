@@ -1,38 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
-import { PaginatedLaptops } from "../interfaces/PaginatedLaptops";
-import { apiRequest } from "@/services/api";
-
-interface FilterOption {
-  value: string;
-  disabled: boolean;
-}
-
-interface FilterOptions {
-  brands: FilterOption[];
-  gpuModels: FilterOption[];
-  processorModels: FilterOption[];
-  ramTypes: FilterOption[];
-  ram: FilterOption[];
-  storageTypes: FilterOption[];
-  storageCapacity: FilterOption[];
-  stockStatuses: FilterOption[];
-  screenSizes: FilterOption[];
-  screenResolutions: FilterOption[];
-  processorBrands: FilterOption[];
-  gpuBrands: FilterOption[];
-  graphicsTypes: FilterOption[];
-  backlightTypes: FilterOption[];
-  refreshRates: FilterOption[];
-  vram: FilterOption[];
-  years: FilterOption[];
-  models: FilterOption[];
-  tags: FilterOption[];
-  priceRange: {
-    min: number;
-    max: number;
-  };
-}
+import { getFilterOptions, searchLaptops } from "@/server/laptops";
 
 interface SelectedFilters {
   brand: string[];
@@ -57,7 +25,7 @@ interface SelectedFilters {
   tags: string[];
 }
 
-export function useSearchLaptops(initialTerm: string = "", userId?: number) {
+export function useSearchLaptops(initialTerm: string = "") {
   const [searchTerm, setSearchTerm] = useState(initialTerm);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10); // Default limit, adjust as needed
@@ -86,6 +54,12 @@ export function useSearchLaptops(initialTerm: string = "", userId?: number) {
     tags: [],
   });
 
+  // "tags" is the UI key; the server filter is "tag".
+  const toFilters = () => {
+    const { tags, ...rest } = selectedFilters;
+    return { ...rest, tag: tags, term: searchTerm || undefined };
+  };
+
   const {
     data: filterOptions,
     isLoading: isLoadingFilters,
@@ -94,37 +68,9 @@ export function useSearchLaptops(initialTerm: string = "", userId?: number) {
     isFetched: isFilterFetched,
     isPending: isFilterPending,
     isRefetching: isFilterRefetching,
-  } = useQuery<any, Error, FilterOptions>({
-    queryKey: ["filterOptions", JSON.stringify(selectedFilters), userId],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-
-      Object.entries(selectedFilters).forEach(([key, values]) => {
-        values.forEach((value: any) => {
-          params.append(key, value);
-        });
-      });
-
-      if (searchTerm) {
-        params.append("term", searchTerm);
-      }
-
-      // Only append userId if it's defined
-      if (userId !== undefined) {
-        params.append("userId", userId.toString());
-      }
-
-      const response = await apiRequest(
-        `/laptops/filters?${params.toString()}`
-      );
-      if (response.error) {
-        throw new Error("Failed to fetch filter options: " + response.error);
-      }
-      return response.data;
-    },
-    select: (data: FilterOptions): FilterOptions => {
-      return data;
-    },
+  } = useQuery({
+    queryKey: ["filterOptions", searchTerm, JSON.stringify(selectedFilters)],
+    queryFn: () => getFilterOptions({ data: toFilters() }),
     notifyOnChangeProps: ["data", "error", "isLoading"],
   });
 
@@ -136,37 +82,15 @@ export function useSearchLaptops(initialTerm: string = "", userId?: number) {
     isFetched,
     isPending,
     isRefetching,
-  } = useQuery<PaginatedLaptops, Error>({
+  } = useQuery({
     queryKey: [
       "laptopSearch",
       searchTerm,
       JSON.stringify(selectedFilters),
-      userId,
       page,
       limit,
     ],
-    queryFn: async (): Promise<PaginatedLaptops> => {
-      const params = new URLSearchParams();
-      if (searchTerm) params.append("term", searchTerm);
-
-      Object.entries(selectedFilters).forEach(([key, values]) => {
-        values.forEach((value: any) => {
-          params.append(key, value);
-        });
-      });
-
-      if (userId !== undefined) {
-        params.append("userId", userId.toString());
-      }
-      params.append("page", page.toString());
-      params.append("limit", limit.toString());
-
-      const response = await apiRequest(`/laptops/search?${params.toString()}`);
-      if (response.error) {
-        throw new Error("Failed to search laptops: " + response.error);
-      }
-      return response.data as PaginatedLaptops;
-    },
+    queryFn: () => searchLaptops({ data: { ...toFilters(), page, limit } }),
     notifyOnChangeProps: ["data", "error", "isLoading"],
   });
 
