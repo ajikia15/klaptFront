@@ -24,17 +24,17 @@ export const Route = createFileRoute("/api/chat")({
         if (!enabled()) return text(OOPS, 503);
         const { messages, context, cid, did } = body.data;
 
-        const req = buildRequest(messages, pageFor(context));
+        const req = await buildRequest(messages, await pageFor(context));
         const { answer, mode } = await provider();
         const out = await answer(req, request.signal);
 
         let done = false;
-        const log = (acc: string, flags: string[], first?: number) => {
+        const log = async (acc: string, flags: string[], first?: number) => {
           if (done || !cid) return;
           done = true;
           const { err, retry, ...usage } = meterOf(req);
           const all = [...flags, ...(err && err !== "aborted" ? [err] : []), ...(retry ? [`retry:${retry}`] : [])];
-          saveTurn(cid, context ? `laptop:${context.id}` : "", messages, acc, { n: messages.length, mode, first, ms: Date.now() - t0, len: acc.length, flags: all, did, ...usage });
+          await saveTurn(cid, context ? `laptop:${context.id}` : "", messages, acc, { n: messages.length, mode, first, ms: Date.now() - t0, len: acc.length, flags: all, did, ...usage });
         };
         if (out === 429 || out === 503) {
           log("", [String(out)]);
@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/chat")({
             acc += chunk;
             c.enqueue(chunk);
           },
-          flush: () => end(),
+          flush: () => end(), // awaited: a serverless function may freeze once the response ends
           cancel: () => end("error"),
         } as Transformer<string, string>);
         return text(out.pipeThrough(vetCodes(req)).pipeThrough(tap).pipeThrough(new TextEncoderStream()), 200);

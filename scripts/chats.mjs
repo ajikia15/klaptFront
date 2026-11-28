@@ -1,11 +1,11 @@
 // Prints the logged AI chats as markdown, newest first (no admin page yet).
-// Run: node scripts/chats.mjs [days=7] > chats.md   (DB_PATH picks the database, default db.sqlite)
-import { DatabaseSync } from "node:sqlite";
+// Run: node scripts/chats.mjs [days=7] > chats.md   (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN, else DB_PATH, default db.sqlite)
+import { createClient } from "@libsql/client";
 
 const days = Number(process.argv[2] ?? 7);
-const db = new DatabaseSync(process.env.DB_PATH ?? "db.sqlite", { readOnly: true });
+const db = createClient({ url: process.env.TURSO_DATABASE_URL ?? "file:" + (process.env.DB_PATH ?? "db.sqlite"), authToken: process.env.TURSO_AUTH_TOKEN });
 const since = new Date(Date.now() - days * 864e5).toISOString();
-const rows = db.prepare("SELECT * FROM chat WHERE updatedAt >= ? ORDER BY updatedAt DESC").all(since);
+const { rows } = await db.execute({ sql: "SELECT * FROM chat WHERE updatedAt >= ? ORDER BY updatedAt DESC", args: [since] });
 
 console.log(`# ${rows.length} chats, last ${days} days\n`);
 for (const r of rows) {

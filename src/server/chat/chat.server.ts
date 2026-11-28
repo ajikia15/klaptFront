@@ -1,7 +1,7 @@
 // The shop's AI chat, ported from norchi's Liberta (app/lib/liberta): input validation, the stock list, the
 // Anthropic request, card codes, and the provider seam. Same env vars as Liberta. No DB writes here (log.server.ts).
 import { z } from "zod";
-import { db, toLaptop } from "../db.server.ts";
+import { all, one, toLaptop } from "../db.server.ts";
 import type { LaptopT } from "@/interfaces/laptopT";
 import { PROMPT } from "./prompt.ts";
 
@@ -32,8 +32,7 @@ export const SLOW = "Slow down a little, try again in a minute.";
 
 // ponytail: the whole stock goes in the prompt. Fine to ~100 laptops (~10K tokens, cached); past that, give
 // the model a search tool over laptops.server.ts searchLaptops instead.
-const forSale = () =>
-  (db.prepare(`SELECT * FROM laptop WHERE status = 'approved' AND stockStatus != 'sold' ORDER BY id`).all() as Record<string, unknown>[]).map(toLaptop);
+const forSale = async () => (await all(`SELECT * FROM laptop WHERE status = 'approved' AND stockStatus != 'sold' ORDER BY id`)).map(toLaptop);
 
 export const line = (l: LaptopT) =>
   [
@@ -47,9 +46,9 @@ export const line = (l: LaptopT) =>
     .join(" ");
 
 // Where the user is, from ids only.
-export const pageFor = (ctx?: Context) => {
+export const pageFor = async (ctx?: Context) => {
   if (!ctx) return "No particular page.";
-  const row = db.prepare("SELECT * FROM laptop WHERE id = ?").get(ctx.id) as Record<string, unknown> | undefined;
+  const row = await one("SELECT * FROM laptop WHERE id = ?", ctx.id);
   const l = row && toLaptop(row);
   if (!l || (row.status as string) !== "approved") return "No particular page.";
   return l.stockStatus === "sold"
@@ -57,8 +56,8 @@ export const pageFor = (ctx?: Context) => {
     : `On the page of [l:${l.id}] ${l.title}. "This laptop" means this one.`;
 };
 
-export const buildRequest = (messages: Turn[], page: string) => {
-  const stock = forSale();
+export const buildRequest = async (messages: Turn[], page: string) => {
+  const stock = await forSale();
   const req = {
     model: "claude-haiku-5-5",
     max_tokens: 600,
@@ -78,7 +77,7 @@ export const buildRequest = (messages: Turn[], page: string) => {
   ALLOWED.set(req, new Set(stock.map((l) => l.id)));
   return req;
 };
-export type ChatRequest = ReturnType<typeof buildRequest>;
+export type ChatRequest = Awaited<ReturnType<typeof buildRequest>>;
 const ALLOWED = new WeakMap<object, Set<number>>();
 
 // Card codes: the model writes [l:ID]; only laptops for sale reach the reader, each once, at most 3. Look-alikes
@@ -219,12 +218,12 @@ export const mock: Answer = async (req, signal) => {
   });
 };
 
-// Who answers (Liberta's order). Hosted (Render sets RENDER): Vertex, then AI Studio, then Haiku, by which keys
+// Who answers (Liberta's order). Hosted (Render, Vercel or Netlify set RENDER, VERCEL, NETLIFY): Vertex, then AI Studio, then Haiku, by which keys
 // are set. Local: the owner's own Claude Code login, never the API keys; LIBERTA_PROVIDER=mock for the demo,
 // =gemini to try Gemini locally (spends real credit, falls back to the mock).
 export async function provider(): Promise<{ answer: Answer; mode: string }> {
   const env = process.env;
-  const hosted = !!(env.RENDER || env.VERCEL);
+  const hosted = !!(env.RENDER || env.VERCEL || env.NETLIFY);
   if (!hosted && !["mock", "gemini"].includes(env.LIBERTA_PROVIDER ?? "")) {
     return { answer: (await import("./claude-code.ts")).claudeCode, mode: "claude-code" };
   }

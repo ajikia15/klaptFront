@@ -31,3 +31,6 @@ src/components/navbar/searchbar.css
 
 # local database (user data)
 db.sqlite
+
+# Local Netlify folder
+.netlify

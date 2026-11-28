@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { deleteCookie, getCookie } from "@tanstack/react-start/server";
-import { db } from "@/server/db.server";
+import { one, run } from "@/server/db.server";
 import { startSession } from "@/server/session.server";
 
 const fail = (request: Request) => Response.redirect(new URL("/login?error=google", request.url), 302);
@@ -36,16 +36,14 @@ export const Route = createFileRoute("/api/auth/google/callback")({
         if (!info.email || !info.email_verified) return fail(request);
 
         // Find or create by email. password stays "" (column is NOT NULL in the old schema, unused now).
-        let row = db.prepare(`SELECT id FROM "user" WHERE email = ? COLLATE NOCASE`).get(info.email) as { id: unknown } | undefined;
+        let row = await one(`SELECT id FROM "user" WHERE email = ? COLLATE NOCASE`, info.email);
         if (!row) {
           const base = (info.name || info.email.split("@")[0]).slice(0, 30);
           let username = base;
-          for (let n = 2; db.prepare(`SELECT 1 FROM "user" WHERE username = ? COLLATE NOCASE`).get(username); n++) {
+          for (let n = 2; await one(`SELECT 1 FROM "user" WHERE username = ? COLLATE NOCASE`, username); n++) {
             username = `${base}${n}`;
           }
-          const { lastInsertRowid } = db
-            .prepare(`INSERT INTO "user" (email, username, password, googleId) VALUES (?, ?, '', ?)`)
-            .run(info.email, username, info.sub);
+          const { lastInsertRowid } = await run(`INSERT INTO "user" (email, username, password, googleId) VALUES (?, ?, '', ?)`, info.email, username, info.sub);
           row = { id: lastInsertRowid };
         }
         startSession(Number(row.id));

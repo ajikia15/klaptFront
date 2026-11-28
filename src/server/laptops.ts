@@ -101,19 +101,19 @@ export const getLaptop = createServerFn({ method: "GET" })
 // Only the admin posts listings; userId just records which admin did.
 export const createLaptop = createServerFn({ method: "POST" })
   .validator(laptop)
-  .handler(({ data }) => L.insertLaptop({ ...data, userId: requireAdmin().id }));
+  .handler(async ({ data }) => L.insertLaptop({ ...data, userId: (await requireAdmin()).id }));
 
 export const updateLaptop = createServerFn({ method: "POST" })
   .validator(id.extend({ data: laptop.partial() }))
-  .handler(({ data: { id, data } }) => {
-    requireAdmin();
+  .handler(async ({ data: { id, data } }) => {
+    await requireAdmin();
     return L.updateLaptop(id, data);
   });
 
 export const deleteLaptop = createServerFn({ method: "POST" })
   .validator(id)
-  .handler(({ data }) => {
-    requireAdmin();
-    L.deleteLaptop(data.id);
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    await L.deleteLaptop(data.id);
     return { id: data.id };
   });

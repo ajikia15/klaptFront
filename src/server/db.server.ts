@@ -1,12 +1,16 @@
-// ponytail: node:sqlite (stdlib, no ORM). Schema mirrors the old TypeORM tables so the
-// existing db.sqlite keeps working. Move to Postgres = swap this file + the raw SQL.
-import { DatabaseSync } from "node:sqlite";
+// ponytail: libsql (Turso in production, the local db.sqlite file in dev; no ORM). Schema mirrors the old
+// TypeORM tables so the existing db.sqlite keeps working.
+import { createClient, type InValue } from "@libsql/client";
 import type { LaptopT } from "@/interfaces/laptopT";
 import type { User } from "@/interfaces/userT";
 
-export const db = new DatabaseSync(process.env.DB_PATH ?? "db.sqlite");
+export const db = createClient({
+  url: process.env.TURSO_DATABASE_URL ?? "file:" + (process.env.DB_PATH ?? "db.sqlite"), // DB_PATH=":memory:" -> file::memory:
+  authToken: process.env.TURSO_AUTH_TOKEN,
+});
 
-db.exec(`
+// Every query awaits the schema, which runs once per process.
+const ready = db.executeMultiple(`
 PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS "user" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "username" varchar NOT NULL UNIQUE, "email" varchar NOT NULL, "admin" boolean NOT NULL DEFAULT (0), "password" varchar NOT NULL, "googleId" varchar);
 CREATE TABLE IF NOT EXISTS "laptop" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "status" varchar NOT NULL DEFAULT ('pending'), "title" varchar NOT NULL, "price" integer NOT NULL, "shortDesc" varchar NOT NULL, "brand" varchar NOT NULL, "model" varchar NOT NULL, "graphicsType" varchar NOT NULL, "gpuBrand" varchar NOT NULL, "gpuModel" varchar NOT NULL, "vram" varchar NOT NULL, "backlightType" varchar NOT NULL, "processorBrand" varchar NOT NULL, "processorModel" varchar NOT NULL, "cores" integer NOT NULL, "threads" integer NOT NULL, "ram" varchar NOT NULL, "ramType" varchar NOT NULL, "storageType" varchar NOT NULL, "storageCapacity" varchar NOT NULL, "screenSize" varchar NOT NULL, "screenResolution" varchar NOT NULL, "refreshRate" varchar NOT NULL, "weight" varchar NOT NULL, "year" integer NOT NULL, "condition" varchar NOT NULL, "tag" text NOT NULL, "description" text, "images" text NOT NULL, "stockStatus" varchar NOT NULL DEFAULT ('in stock'), "userId" integer REFERENCES "user" ("id"), "isCertified" boolean NOT NULL DEFAULT (0));
@@ -19,6 +23,10 @@ CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer 
 `);
 
 type Row = Record<string, any>;
+export type Param = InValue;
+export const all = async (sql: string, ...args: Param[]) => (await ready, (await db.execute({ sql, args })).rows as unknown as Row[]);
+export const one = async (sql: string, ...args: Param[]) => (await all(sql, ...args))[0] as Row | undefined;
+export const run = async (sql: string, ...args: Param[]) => (await ready, await db.execute({ sql, args }));
 
 const split = (s: string | null) => (s ? s.split(",").filter(Boolean) : []);
 

@@ -2,7 +2,7 @@
 // The user row is re-read every request; admin comes from ADMIN_EMAILS (see toUser).
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server";
-import { db, toUser } from "./db.server.ts";
+import { one, toUser } from "./db.server.ts";
 import type { User } from "@/interfaces/userT";
 
 const COOKIE = "kaido_session";
@@ -43,21 +43,21 @@ export function endSession() {
   deleteCookie(COOKIE, { path: "/" });
 }
 
-export function currentUser(): User | null {
+export async function currentUser(): Promise<User | null> {
   const id = decodeSession(getCookie(COOKIE));
   if (!id) return null;
-  const row = db.prepare(`SELECT * FROM "user" WHERE id = ?`).get(id);
+  const row = await one(`SELECT * FROM "user" WHERE id = ?`, id);
   return row ? toUser(row) : null;
 }
 
-export function requireUser(): User {
-  const user = currentUser();
+export async function requireUser(): Promise<User> {
+  const user = await currentUser();
   if (!user) throw new Error("Unauthorized");
   return user;
 }
 
-export function requireAdmin(): User {
-  const user = requireUser();
+export async function requireAdmin(): Promise<User> {
+  const user = await requireUser();
   if (!user.admin) throw new Error("Forbidden");
   return user;
 }

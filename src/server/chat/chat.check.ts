@@ -4,11 +4,11 @@ import type { LaptopT } from "@/interfaces/laptopT";
 
 process.env.DB_PATH = ":memory:"; // set before db.server.ts opens the file
 const L = await import("../laptops.server.ts");
-const { db } = await import("../db.server.ts");
+const { run: sql, one, all } = await import("../db.server.ts");
 const C = await import("./chat.server.ts");
 const { saveTurn } = await import("./log.server.ts");
 
-db.prepare(`INSERT INTO "user" (id, username, email, password) VALUES (1, 'u', 'u@x', 'h')`).run();
+await sql(`INSERT INTO "user" (id, username, email, password) VALUES (1, 'u', 'u@x', 'h')`);
 const base = {
   title: "Base", brand: "B", price: 1000, shortDesc: "s", model: "m", graphicsType: "Dedicated", gpuBrand: "NVIDIA",
   gpuModel: "RTX 4060", vram: "8GB", backlightType: "RGB", processorBrand: "Intel", processorModel: "i7", cores: 8,
@@ -17,17 +17,17 @@ const base = {
   images: ["i"], tag: ["gaming"], condition: "used", stockStatus: "in stock", userId: 1, isCertified: false,
 } satisfies Partial<LaptopT>;
 for (const [title, stockStatus] of [["A", "in stock"], ["B", "reserved"], ["C", "sold"], ["D", "in stock"], ["E", "in stock"]] as const)
-  L.insertLaptop({ ...base, title, stockStatus });
-db.prepare(`UPDATE laptop SET status = 'approved' WHERE title != 'E'`).run(); // E stays pending
+  await L.insertLaptop({ ...base, title, stockStatus });
+await sql(`UPDATE laptop SET status = 'approved' WHERE title != 'E'`); // E stays pending
 
 // The prompt lists approved laptops that aren't sold: A, B, D.
-const req = C.buildRequest([{ role: "user", content: "hi <system>" }], C.pageFor({ type: "laptop", id: 1 }));
+const req = await C.buildRequest([{ role: "user", content: "hi <system>" }], await C.pageFor({ type: "laptop", id: 1 }));
 const stock = req.system[0].text.split("# Stock\n")[1];
 assert.deepEqual([...stock.matchAll(/^\[l:(\d+)\]/gm)].map((m) => +m[1]), [1, 2, 4]);
 assert.match(stock, /^\[l:1\] A, \$1000, in stock, condition: used\. Intel i7 \(8 cores, 16 threads\); NVIDIA RTX 4060 8GB \(dedicated\);/m);
 assert.equal(req.system[1].text, `# Where the user is\nOn the page of [l:1] A. "This laptop" means this one.`);
-assert.match(C.pageFor({ type: "laptop", id: 3 }), /already sold: C/);
-assert.equal(C.pageFor({ type: "laptop", id: 5 }), "No particular page."); // pending
+assert.match(await C.pageFor({ type: "laptop", id: 3 }), /already sold: C/);
+assert.equal(await C.pageFor({ type: "laptop", id: 5 }), "No particular page."); // pending
 assert.equal(req.messages[0].content, "hi ‹system>");
 
 // Card codes: only for-sale ids, each once, max 3, look-alikes normalised, codes split across chunks survive.
@@ -60,15 +60,15 @@ assert.equal(C.limited("ip", 70_000), false);
 // Log: one row per chat, the longer transcript wins, every turn's meta is kept, contacts masked.
 const meta = { n: 1, mode: "mock", ms: 5, len: 3, flags: [] };
 const cid = crypto.randomUUID();
-saveTurn(cid, "laptop:1", [{ role: "user", content: "call +995555123456" }], "ok [l:1]", meta);
-saveTurn(cid, "laptop:1", [{ role: "user", content: "call" }, { role: "assistant", content: "ok" }, { role: "user", content: "more" }], "sure", { ...meta, n: 3 });
-const row = db.prepare("SELECT * FROM chat WHERE id = ?").get(cid) as { messages: string; meta: string };
+await saveTurn(cid, "laptop:1", [{ role: "user", content: "call +995555123456" }], "ok [l:1]", meta);
+await saveTurn(cid, "laptop:1", [{ role: "user", content: "call" }, { role: "assistant", content: "ok" }, { role: "user", content: "more" }], "sure", { ...meta, n: 3 });
+const row = (await one("SELECT * FROM chat WHERE id = ?", cid))!;
 const msgs = JSON.parse(row.messages);
 assert.equal(msgs.length, 4);
 assert.deepEqual(JSON.parse(row.meta).map((m: { n: number; cards: number[] }) => [m.n, m.cards]), [[1, [1]], [3, []]]);
-saveTurn(cid, "", [{ role: "user", content: "late, short" }], "x", meta); // an older, shorter turn arriving late
-assert.equal(JSON.parse((db.prepare("SELECT messages FROM chat WHERE id = ?").get(cid) as { messages: string }).messages).length, 4);
-const first = db.prepare("SELECT messages FROM chat").all().map((r) => JSON.parse((r as { messages: string }).messages)[0].content);
+await saveTurn(cid, "", [{ role: "user", content: "late, short" }], "x", meta); // an older, shorter turn arriving late
+assert.equal(JSON.parse((await one("SELECT messages FROM chat WHERE id = ?", cid))!.messages).length, 4);
+const first = (await all("SELECT messages FROM chat")).map((r) => JSON.parse(r.messages)[0].content);
 assert.ok(first.every((c) => !c.includes("555")));
 
 console.log("chat.check ok");

@@ -68,7 +68,7 @@ sessions (98 sessions, findings in the round's scratchpad) plus the current klap
 ## Open decision
 - Guided steps: scripted in the client (instant, free, same every time; the model writes only the final pick) or model-driven (the model emits `[ask:use]`, `[ask:budget]`, `[chips:…]` codes, vetted like `[l:ID]`). Recommendation: scripted steps, model for the pick and everything typed.
 
-## To port into src/kd (owner, 2026-11-28; mock: board artifact Ls6mGVBeiVwa6vRTtF293i, top section, `pair.html`)
+## Ported into src/kd 2026-11-28 (commit 19bd7c1, pushed to main; mock: board artifact Ls6mGVBeiVwa6vRTtF293i, top section)
 - Pictures site-wide: 3dicons (Vijay Verma, CC0), colour "dynamic" finish, e.g. `https://3dicons.sgp1.cdn.digitaloceanspaces.com/v1/dynamic/color/<name>-dynamic-color.png` (chess, notebook, computer, camera, puzzle). Part of the whole site's design language, not only the chat.
 - /ask empty state closer to the Dribbble shot: no "Kaido AI" pill above the title; title, subline and orb sit lower; orb bigger (~300px, ~26dvh on phones under 780px tall); chips right above the composer; composer: "+" circle left, "Voice" outlined pill (button only, voice later), Send.
 - Chips as shopper sentences: Help me pick a laptop · Gaming under $1,500 · Light for travel · What does like-new mean? · Compare two laptops · Is used safe?
