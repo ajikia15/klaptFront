@@ -22,12 +22,38 @@ const device = () => {
   }
 };
 
-// The conversation and its one running turn. History lives here only: a reload forgets it. Each turn is saved
+// The last conversation comes back for a day since its last message (norchi's rule), kept in this browser only, on
+// any page and after a reload; "new chat" starts another. Storage blocked: every visit is new.
+const SAVED = "kaido-chat";
+const KEEP = 864e5;
+type Saved = { cid: string; msgs: Msg[]; at: number };
+const load = (): Saved | null => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVED) ?? "null") as Saved | null;
+    return s && Date.now() - s.at < KEEP && s.msgs?.length ? s : null;
+  } catch {
+    return null;
+  }
+};
+const save = (s: Saved | null) => {
+  try {
+    if (s) localStorage.setItem(SAVED, JSON.stringify(s));
+    else localStorage.removeItem(SAVED);
+  } catch {
+    /* blocked storage: nothing to save */
+  }
+};
+
+// The conversation and its one running turn. History lives here and in the browser (SAVED). Each turn is saved
 // anonymously for 30 days under `cid`, a random id per conversation (a new chat is a new id).
-export function useConversation() {
+// `fresh`: opened from a door about one laptop, so the old chat stays out of it. `asking`: opened with a question,
+// which joins the old chat unless that one is full. `ready`: the saved chat has been looked up (storage is read after
+// mount, so the server's HTML never disagrees with the client's).
+export function useConversation({ fresh = false, asking = false } = {}) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
   const cid = useRef("");
   const abort = useRef<AbortController | null>(null);
   const era = useRef(0); // bumped by reset: a turn still settling from the old chat leaves the new one alone
@@ -36,6 +62,19 @@ export function useConversation() {
   const capped = turns >= TURNS && !busy;
 
   useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    const s = fresh ? null : load();
+    if (s && !(asking && s.msgs.filter((m) => m.role === "user").length >= TURNS)) {
+      cid.current = s.cid;
+      setMsgs(s.msgs);
+    }
+    setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Saved once a turn settles (a half-streamed answer isn't); reset clears it.
+  useEffect(() => {
+    if (ready && !busy && msgs.length) save({ cid: (cid.current ||= crypto.randomUUID()), msgs, at: Date.now() });
+  }, [msgs, busy, ready]);
 
   // Resolves false when nothing came back, so the caller can give the question back.
   const ask = async (raw: string, context?: ChatCtx) => {
@@ -109,10 +148,11 @@ export function useConversation() {
     era.current++;
     abort.current?.abort();
     cid.current = "";
+    save(null);
     setMsgs([]);
     setErr(null);
     setBusy(false);
   };
 
-  return { msgs, busy, err, turns, capped, ask, push, rate, stop, reset };
+  return { ready, msgs, busy, err, turns, capped, ask, push, rate, stop, reset };
 }

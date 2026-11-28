@@ -139,6 +139,10 @@ export default function Orb({ size, className = "", label }: { size: number; cla
       targets.delete(c);
     };
   }, []);
+  // A resized canvas is blank until drawn: with reduced motion nothing redraws it.
+  useEffect(() => {
+    if (renderer && matchMedia("(prefers-reduced-motion: reduce)").matches) paint(0);
+  }, [size]);
   const px = size * 2; // ponytail: fixed 2x so SSR and the client agree; sharp on retina, fine elsewhere
   return (
     <canvas

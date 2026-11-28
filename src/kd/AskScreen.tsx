@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowLeft, AudioLines, BadgeHelp, Copy, Gamepad2, Laptop, Plane, Plus, RotateCcw, Send, ShieldCheck, Square, ThumbsDown, ThumbsUp, X, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeft, AudioLines, BadgeHelp, Copy, Gamepad2, Laptop, Plane, Plus, RotateCcw, Send, ShieldCheck, Square, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
 import type { LaptopT } from "@/interfaces/laptopT";
 import { MAX, useConversation, type ChatCtx, type Msg } from "@/components/chat/useConversation";
 import { Circle, money } from "./ui";
@@ -17,6 +17,17 @@ const CHIPS: [LucideIcon, string][][] = [
   [[Copy, "Compare two laptops"], [ShieldCheck, "Is used safe?"]],
 ];
 const COMPARE = "Compare these two";
+const BOX = 118; // the field grows to about five lines, then scrolls
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Typing dots while the first words are on their way.
+const Dots = () => (
+  <span role="status" aria-label="Kaido AI is typing" className="flex h-5 items-center gap-1.5">
+    {[0, 160, 320].map((d) => (
+      <i key={d} className="size-[7px] rounded-full bg-mute opacity-40 motion-safe:animate-pulse" style={{ animationDelay: `${d}ms` }} />
+    ))}
+  </span>
+);
 
 // An answer: [l:ID] codes become linked names and cards; a last line [f:a|b|c] holds the model's follow-ups (also
 // hidden while it streams in); a blank line starts a new bubble.
@@ -41,7 +52,7 @@ function briefOf(msgs: Msg[]): Brief {
 function Name({ id }: { id: number }) {
   const l = useLaptop(id);
   return (
-    <Link to="/laptop/$laptopId" params={{ laptopId: String(id) }} className="font-medium underline underline-offset-2">
+    <Link to="/laptop/$laptopId" params={{ laptopId: String(id) }} className="font-medium underline underline-offset-2 [overflow-wrap:anywhere]">
       {l?.title ?? "this laptop"}
     </Link>
   );
@@ -52,12 +63,26 @@ export default function AskScreen() {
   const navigate = useNavigate({ from: "/ask" });
   const ctx: ChatCtx | undefined = lid ? { type: "laptop", id: lid } : undefined;
   const about = useLaptop(lid ?? 0);
-  const { msgs, busy, err, capped, ask, push, rate, stop, reset } = useConversation();
+  const { ready, msgs, busy, err, capped, ask, push, rate, stop, reset: clear } = useConversation({ fresh: !!lid && !q, asking: !!q });
   const [draft, setDraft] = useState("");
   const [votes, setVotes] = useState<Record<number, boolean>>({});
   const [orb, setOrb] = useState(300);
-  const end = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false); // the reader scrolled up: the down button shows
+  const [used, setUsed] = useState(false); // the field was used: on phones the AI line gives its room back
+  const root = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const middle = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const hand = useRef(false); // the reader's own scroll (wheel, finger, drag): only that lets go of the end
+  const stick = useRef(true); // new content scrolls into view only while the reader is at the end
   const asked = useRef(false);
+  const reset = () => {
+    clear();
+    setVotes({});
+    setDraft("");
+  };
+  const back = () => (history.length > 1 ? history.back() : navigate({ to: "/" }));
 
   const send = async (text: string, c: ChatCtx | undefined = ctx) => {
     setDraft("");
@@ -68,17 +93,80 @@ export default function AskScreen() {
 
   // A question handed over from another page (?q=) is asked once, then dropped from the URL.
   useEffect(() => {
-    if (!q || asked.current) return;
+    if (!q || asked.current || !ready) return;
     asked.current = true;
     say(q);
     navigate({ search: (s) => ({ ...s, q: undefined }), replace: true });
-  }, [q]);
+  }, [q, ready]);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs]);
-  // Short phones get a smaller orb, so the chips still sit above the composer.
-  useEffect(() => setOrb(innerHeight < 780 ? Math.round(Math.min(300, innerHeight * 0.26)) : 300), []);
+  // One page, no page scroll: the messages are the only scroller and the field sits at the bottom. The phone's keyboard
+  // shrinks the page itself (interactive-widget in the viewport, Chromium); Safari doesn't, so the visual viewport sets
+  // the height (norchi's Sheet.tsx). ponytail: Safari may slide the page up first before this snaps it back; needs an iPhone.
+  useEffect(() => {
+    const el = root.current,
+      vv = visualViewport,
+      html = document.documentElement,
+      was = html.style.overflow;
+    html.style.overflow = "hidden";
+    const sync = () => {
+      const fit = !!vv && vv.scale < 1.01; // pinch zoom shrinks it too
+      el?.style.setProperty("--vvh", fit ? `${vv.height}px` : "");
+      el?.style.setProperty("--vvt", fit ? `${vv.offsetTop}px` : "");
+    };
+    sync();
+    vv?.addEventListener("resize", sync);
+    vv?.addEventListener("scroll", sync);
+    // Mouse and keyboard users land in the field; a phone's keyboard would cover the chips.
+    if (matchMedia("(pointer: fine)").matches) box.current?.focus({ preventScroll: true });
+    return () => {
+      html.style.overflow = was;
+      vv?.removeEventListener("resize", sync);
+      vv?.removeEventListener("scroll", sync);
+    };
+  }, []);
 
   const chatting = msgs.length > 0;
+  const toEnd = (smooth = false) => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: smooth && !reduced() ? "smooth" : "auto" });
+  // Anything that grows the thread (a streaming answer, tiles, cards, a keyboard shrinking the page) keeps the end in view
+  // while the reader is there; a reader who scrolled up stays put and gets the down button.
+  useEffect(() => {
+    const ro = new ResizeObserver(() => {
+      if (stick.current) toEnd();
+      else setAway(true);
+    });
+    if (inner.current) ro.observe(inner.current);
+    if (scroller.current) ro.observe(scroller.current);
+    return () => ro.disconnect();
+  }, [ready]);
+  // A new message is always the reader's own doing (a question, a tap): follow it.
+  useEffect(() => {
+    stick.current = true;
+    hand.current = false;
+    setAway(false);
+    toEnd();
+  }, [msgs.length]);
+
+  // The empty state never scrolls: the orb takes whatever room the chips and the field leave, smaller on short phones
+  // and with the keyboard up, gone when there's no room.
+  useLayoutEffect(() => {
+    const el = middle.current;
+    if (!el) return;
+    const fit = () => setOrb(Math.max(0, Math.min(300, Math.floor(el.clientHeight - 16))));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [chatting, ready]);
+
+  // The field grows with its text up to BOX, then scrolls; no scrollbar below that.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, BOX)}px`;
+    el.style.overflowY = el.scrollHeight > BOX ? "auto" : "hidden";
+  }, [draft, capped]);
+
   const brief = briefOf(msgs);
   const last = msgs.length - 1;
   const lastIsAnswer = !busy && last > 0 && msgs[last].role === "assistant" && !msgs[last].ui && !!msgs[last].content;
@@ -94,133 +182,178 @@ export default function AskScreen() {
   const askAbout = (l: LaptopT) => send(`Tell me more about the ${l.title}`, { type: "laptop", id: l.id });
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[640px] flex-col">
+    <div ref={root} className="fixed inset-x-0 top-[var(--vvt,0px)] mx-auto flex h-[var(--vvh,100dvh)] w-full max-w-[640px] flex-col overflow-hidden">
       {chatting ? (
-        <>
-          <div className="flex items-center gap-3 pt-3 pr-5 pl-3">
-            <Circle label="Back" onClick={() => history.back()}>
-              <ArrowLeft size={22} strokeWidth={1.7} />
-            </Circle>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-[22px] font-semibold tracking-tight">
-                Kaido <span className="font-normal">AI</span>
-              </h1>
-              <div className="truncate text-[15px] text-[#6b6b70]">{about ? `Asking about ${about.title}` : "Your personal laptop assistant"}</div>
-            </div>
-            <Circle label="New chat" onClick={reset}>
-              <X size={22} strokeWidth={1.7} />
-            </Circle>
+        <div className="flex shrink-0 items-center gap-3 pt-3 pr-5 pl-3">
+          <Circle label="Back" onClick={back}>
+            <ArrowLeft size={22} strokeWidth={1.7} />
+          </Circle>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[22px] font-semibold tracking-tight">
+              Kaido <span className="font-normal">AI</span>
+            </h1>
+            <div className="truncate text-[15px] text-[#6b6b70]">{about ? `Asking about ${about.title}` : "Your personal laptop assistant"}</div>
           </div>
-
-          <div className="flex-1 space-y-3 pt-[18px] pr-3.5 pl-2.5">
-            <div className="flex items-start gap-2.5">
-              <Orb size={58} />
-              <div>
-                <div className="mt-1 text-xl font-semibold tracking-tight">Hey there! 👋</div>
-                <p className="mt-1 text-[15px] leading-snug text-[#55555a]">I'm Kaido AI. Tell me what you need, and I'll find the right laptop.</p>
-              </div>
-            </div>
-            {msgs.map((m, i) => {
-              if (m.role === "user")
-                return (
-                  <div key={i} className="flex justify-end">
-                    <div className="max-w-[78%] rounded-[26px_26px_8px_26px] bg-ink px-[18px] py-4 text-[15px] leading-snug whitespace-pre-wrap text-white">{m.content}</div>
-                  </div>
-                );
-              const bs = bubbles(m.content),
-                cards = ids(m.content),
-                open = i === last && !busy; // a question's card only while it waits for its answer
-              return (
-                <div key={i} className="space-y-3">
-                  {(bs.length ? bs : [""]).map((b, j) => (
-                    // One orb per answer, level with the top of its first bubble.
-                    <div key={j} className={`flex items-start gap-2.5 ${j ? "-mt-1.5" : ""}`}>
-                      <div className="w-[58px] shrink-0">{j === 0 && <Orb size={58} />}</div>
-                      <div className={`max-w-[78%] bg-white px-[18px] py-3.5 text-[15px] leading-snug whitespace-pre-wrap ${j ? "rounded-[8px_26px_26px_8px]" : "rounded-[26px_26px_26px_8px]"}`}>
-                        {b ? parts(b).map((p, k) => (k % 2 ? <Name key={k} id={Number(p)} /> : p)) : busy && i === last ? <span className="animate-pulse text-mute">Thinking…</span> : null}
-                        {m.stopped && j === bs.length - 1 && <span className="mt-1 block text-xs text-mute">Stopped</span>}
-                      </div>
-                    </div>
-                  ))}
-                  {m.ui?.type === "use" && open && <UseTiles onPick={pickUse} />}
-                  {m.ui?.type === "budget" && open && <BudgetCard gaming={brief.use === "game" || brief.use === "media"} onDone={(v) => send(`Up to ${money(v)}`)} />}
-                  {m.ui?.type === "compare" && <Compare ids={m.ui.ids} />}
-                  {cards.length > 0 && (
-                    <div className="flex gap-2.5 overflow-x-auto pl-2 [scrollbar-width:none]">
-                      {cards.map((id, k) => (
-                        <Rec key={id} id={id} best={k === 0} brief={brief} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={askAbout} />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {err !== null && <p className="px-2 text-sm text-red-600">{err === 429 ? "Slow down a little, try again in a minute." : "Something broke. Try again in a minute."}</p>}
-            {lastIsAnswer && (
-              <div className="grid gap-1.5 pr-2.5 pl-2">
-                {follow.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {follow.map((p) => (
-                      <button key={p} type="button" onClick={() => tap(p)} className="h-9 rounded-full bg-white px-3.5 text-[13px] font-medium transition active:scale-95">
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <div className="-ml-1.5 flex gap-0.5">
-                  {[true, false].map((up) => (
-                    <button
-                      key={String(up)}
-                      type="button"
-                      aria-label={up ? "Good answer" : "Bad answer"}
-                      aria-pressed={votes[last] === up}
-                      onClick={() => {
-                        setVotes((v) => ({ ...v, [last]: up }));
-                        rate(last, up);
-                      }}
-                      className={`grid size-[34px] place-items-center rounded-full ${votes[last] === up ? "bg-white text-ink" : "text-mute hover:text-ink"}`}
-                    >
-                      {up ? <ThumbsUp size={16} fill={votes[last] === up ? "currentColor" : "none"} /> : <ThumbsDown size={16} fill={votes[last] === up ? "currentColor" : "none"} />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div ref={end} />
-          </div>
-        </>
+          <Circle label="New chat" onClick={reset}>
+            <Plus size={22} strokeWidth={1.7} />
+          </Circle>
+        </div>
       ) : (
-        <div className="flex flex-1 flex-col">
-          <div className="flex justify-between px-[22px] pt-3.5">
-            <Circle label="Back" onClick={() => history.back()}>
+        <>
+          <div className="flex shrink-0 justify-between px-[22px] pt-3.5">
+            <Circle label="Back" onClick={back}>
               <ArrowLeft size={22} strokeWidth={1.7} />
             </Circle>
             <Circle label="Start over" onClick={reset}>
               <RotateCcw size={20} strokeWidth={1.7} />
             </Circle>
           </div>
-          <h1 className="mt-4 text-center text-[34px] font-semibold tracking-[-0.04em] [@media(min-height:780px)]:mt-[clamp(28px,7dvh,72px)]">Ask Kaido</h1>
-          <p className="mx-auto mt-2.5 max-w-[300px] text-center text-base leading-snug text-[#707074]">
+          <h1 className="mt-4 shrink-0 text-center text-[34px] font-semibold tracking-[-0.04em] [@media(min-height:780px)]:mt-[clamp(28px,7dvh,72px)]">Ask Kaido</h1>
+          <p className="mx-auto mt-2.5 max-w-[300px] shrink-0 text-center text-base leading-snug text-[#707074]">
             {about ? `Ask anything about the ${about.title}.` : "Tell me what you need, and I'll find your perfect laptop."}
           </p>
-          <div className="my-auto grid place-items-center py-3">
-            <Orb size={orb} label="Kaido AI" />
-          </div>
-          <div className="grid justify-items-center gap-2 overflow-hidden">
-            {CHIPS.map((row, r) => (
-              <div key={r} className="flex gap-2 whitespace-nowrap">
-                {row.map(([Icon, label]) => (
-                  <button key={label} type="button" onClick={() => say(label)} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white px-4 text-[14.5px] font-medium transition active:scale-95">
-                    <Icon size={19} strokeWidth={1.7} /> {label}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+        </>
       )}
 
-      <div className={`sticky bottom-0 bg-gradient-to-b from-canvas/0 to-canvas to-30% px-3.5 pb-6 ${chatting ? "pt-6" : "pt-3.5"}`}>
+      {/* The one scroller (the empty state doesn't scroll at all). Hidden until the saved chat is looked up, so a resumed
+          chat doesn't flash the empty screen first. */}
+      <div className={`relative min-h-0 flex-1 ${ready ? "" : "invisible"}`}>
+        <div
+          ref={scroller}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const near = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+            if (near) hand.current = false;
+            // Content growing or loading images also moves the scroll position: those must not count as "scrolled up".
+            if (near || hand.current) {
+              stick.current = near;
+              setAway(!near);
+            }
+          }}
+          onWheel={() => (hand.current = true)}
+          onTouchMove={() => (hand.current = true)}
+          onPointerDown={() => (hand.current = true)}
+          onKeyDown={() => (hand.current = true)}
+          className={`h-full overflow-x-hidden overscroll-contain ${chatting ? "overflow-y-auto" : "overflow-y-hidden"}`}
+        >
+          {chatting ? (
+            <div ref={inner} className="space-y-3 pt-[18px] pr-3.5 pb-4 pl-2.5">
+              <div className="flex items-start gap-2.5">
+                <Orb size={58} />
+                <div className="min-w-0">
+                  <div className="mt-1 text-xl font-semibold tracking-tight">Hey there! 👋</div>
+                  <p className="mt-1 text-[15px] leading-snug text-[#55555a]">I'm Kaido AI. Tell me what you need, and I'll find the right laptop.</p>
+                </div>
+              </div>
+              {msgs.map((m, i) => {
+                if (m.role === "user")
+                  return (
+                    <div key={i} className="flex justify-end">
+                      <div className="max-w-[78%] rounded-[26px_26px_8px_26px] bg-ink px-[18px] py-4 text-[15px] leading-snug whitespace-pre-wrap text-white [overflow-wrap:anywhere]">{m.content}</div>
+                    </div>
+                  );
+                const bs = bubbles(m.content),
+                  cards = ids(m.content),
+                  open = i === last && !busy; // a question's card only while it waits for its answer
+                return (
+                  <div key={i} className="space-y-3">
+                    {(bs.length ? bs : [""]).map((b, j) => (
+                      // One orb per answer, level with the top of its first bubble.
+                      <div key={j} className={`flex items-start gap-2.5 ${j ? "-mt-1.5" : ""}`}>
+                        <div className="w-[58px] shrink-0">{j === 0 && <Orb size={58} />}</div>
+                        <div className={`min-w-0 max-w-[78%] bg-white px-[18px] py-3.5 text-[15px] leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${j ? "rounded-[8px_26px_26px_8px]" : "rounded-[26px_26px_26px_8px]"}`}>
+                          {b ? parts(b).map((p, k) => (k % 2 ? <Name key={k} id={Number(p)} /> : p)) : busy && i === last ? <Dots /> : null}
+                          {m.stopped && j === bs.length - 1 && <span className="mt-1 block text-xs text-mute">Stopped</span>}
+                        </div>
+                      </div>
+                    ))}
+                    {m.ui?.type === "use" && open && <UseTiles onPick={pickUse} />}
+                    {m.ui?.type === "budget" && open && <BudgetCard gaming={brief.use === "game" || brief.use === "media"} onDone={(v) => send(`Up to ${money(v)}`)} />}
+                    {m.ui?.type === "compare" && <Compare ids={m.ui.ids} />}
+                    {cards.length > 0 && (
+                      <div className="flex gap-2.5 overflow-x-auto pl-2 [scrollbar-width:none]">
+                        {cards.map((id, k) => (
+                          <Rec key={id} id={id} best={k === 0} brief={brief} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={askAbout} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {err !== null && (
+                <p role="alert" className="px-2 text-sm text-red-600">
+                  {err === 429 ? "Slow down a little, try again in a minute." : "Something broke. Try again in a minute."}
+                </p>
+              )}
+              {lastIsAnswer && (
+                // Fades in once the answer has settled: nothing above it moves.
+                <div className="grid gap-1.5 pl-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-500 motion-safe:fill-mode-backwards motion-safe:delay-300">
+                  {follow.length > 0 && (
+                    <div className="-mr-3.5 flex gap-2 overflow-x-auto pr-3.5 [scrollbar-width:none]">
+                      {follow.map((p) => (
+                        <button key={p} type="button" onClick={() => tap(p)} className="h-9 shrink-0 rounded-full bg-white px-3.5 text-[13px] font-medium whitespace-nowrap transition active:scale-95">
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="-ml-1.5 flex gap-0.5">
+                    {[true, false].map((up) => (
+                      <button
+                        key={String(up)}
+                        type="button"
+                        aria-label={up ? "Good answer" : "Bad answer"}
+                        aria-pressed={votes[last] === up}
+                        onClick={() => {
+                          setVotes((v) => ({ ...v, [last]: up }));
+                          rate(last, up);
+                        }}
+                        className={`grid size-[34px] place-items-center rounded-full ${votes[last] === up ? "bg-white text-ink" : "text-mute hover:text-ink"}`}
+                      >
+                        {up ? <ThumbsUp size={16} fill={votes[last] === up ? "currentColor" : "none"} /> : <ThumbsDown size={16} fill={votes[last] === up ? "currentColor" : "none"} />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex h-full flex-col">
+              <div ref={middle} className="grid min-h-0 flex-1 place-items-center overflow-hidden">
+                {orb > 60 && <Orb size={orb} label="Kaido AI" />}
+              </div>
+              {/* Staggered rows like the reference: a long row bleeds off both edges, clipped here (no page overflow). */}
+              <div className="grid shrink-0 justify-items-center gap-2 overflow-hidden pb-1">
+                {CHIPS.map((row, r) => (
+                  <div key={r} className="flex gap-2 whitespace-nowrap">
+                    {row.map(([Icon, label]) => (
+                      <button key={label} type="button" onClick={() => say(label)} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white px-4 text-[14.5px] font-medium whitespace-nowrap transition active:scale-95">
+                        <Icon size={19} strokeWidth={1.7} /> {label}
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        {chatting && away && (
+          <button
+            type="button"
+            aria-label="Scroll to the end"
+            onClick={() => {
+              stick.current = true;
+              setAway(false);
+              toEnd(true);
+            }}
+            className="absolute bottom-2 left-1/2 z-10 grid size-10 -translate-x-1/2 place-items-center rounded-full bg-white shadow-[0_2px_10px_rgba(0,0,0,.14)] motion-safe:animate-in motion-safe:fade-in-0"
+          >
+            <ArrowDown size={19} strokeWidth={1.8} />
+          </button>
+        )}
+      </div>
+
+      <div className="shrink-0 px-3.5 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         {capped ? (
           <div className="rounded-[34px] bg-white p-6 text-[15px]">
             That's a long chat.{" "}
@@ -234,23 +367,27 @@ export default function AskScreen() {
               e.preventDefault();
               if (!busy) send(draft);
             }}
-            className="flex h-[132px] flex-col justify-between rounded-[34px] bg-white pt-5 pr-4 pb-4 pl-6"
+            className="relative flex min-h-[132px] flex-col justify-between rounded-[34px] bg-white pt-5 pr-4 pb-4 pl-6"
           >
             <textarea
+              ref={box}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onFocus={() => setUsed(true)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
                 }
               }}
               maxLength={MAX}
               rows={2}
+              enterKeyHint="send"
               aria-label="Your question"
               placeholder={chatting ? "Ask about laptops…" : "Ask about specs and prices…"}
-              className="resize-none bg-transparent text-base outline-none placeholder:text-[#6c6c70]"
+              className="block w-full resize-none bg-transparent text-base outline-none [scrollbar-width:none] placeholder:text-[#6c6c70] [&::-webkit-scrollbar]:hidden"
             />
+            {draft.length > MAX - 100 && <span className="pointer-events-none absolute top-1.5 right-6 text-[11px] text-mute tabular-nums">{MAX - draft.length}</span>}
             <div className="-ml-2 flex items-center gap-2">
               {/* ponytail: attachments and voice are buttons only for now (owner: voice comes later). */}
               <button type="button" aria-label="Add a photo or file" onClick={() => soon("Adding photos and files")} className="mr-auto grid size-[46px] place-items-center rounded-full bg-chip">
@@ -259,20 +396,27 @@ export default function AskScreen() {
               <button type="button" onClick={() => soon("Voice mode")} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-white px-[18px] text-[17px] font-medium shadow-[inset_0_0_0_1px_#d9d9dc]">
                 <AudioLines size={20} strokeWidth={1.7} /> Voice
               </button>
+              {/* Keys: without them React reuses one <button> for both, and the click on Stop can submit the question again. */}
               {busy ? (
-                <button type="button" onClick={stop} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-chip px-[18px] text-[17px] font-medium">
+                <button key="stop" type="button" onClick={stop} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-chip px-[18px] text-[17px] font-medium">
                   <Square size={16} fill="currentColor" /> Stop
                 </button>
               ) : (
-                <button type="submit" disabled={!draft.trim()} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-chip px-[18px] text-[17px] font-medium disabled:opacity-50">
+                <button
+                  key="send"
+                  type="submit"
+                  disabled={!draft.trim()}
+                  className={`inline-flex h-[46px] items-center gap-2 rounded-full px-[18px] text-[17px] font-medium transition-colors duration-300 ${draft.trim() ? "bg-ink text-white" : "bg-chip opacity-50"}`}
+                >
                   <Send size={20} strokeWidth={1.7} /> Send
                 </button>
               )}
             </div>
           </form>
         )}
+        {/* The AI label: one quiet line; once the field has been used it leaves phones (kept for screen readers). */}
+        <p className={`mt-2 text-center text-[11px] leading-snug text-mute ${used ? "max-md:sr-only" : ""}`}>Kaido AI can be wrong. Check the details before you buy.</p>
       </div>
     </div>
   );
 }
-
