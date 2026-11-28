@@ -11,10 +11,11 @@ import { BudgetCard, Compare, Rec, USES, UseTiles, useLaptop, type Brief } from 
 // Shopper sentences, not categories (cold-reader rule). "Help me pick a laptop" starts the guided questions;
 // the rest go to the AI as typed.
 const PICK = "Help me pick a laptop";
-const CHIPS: [LucideIcon, string][][] = [
-  [[Laptop, PICK], [Gamepad2, "Gaming under $1,500"]],
-  [[Plane, "Light for travel"], [BadgeHelp, "What does like-new mean?"]],
-  [[Copy, "Compare two laptops"], [ShieldCheck, "Is used safe?"]],
+// Short labels so every chip fits fully on a 360px phone; a tap sends the full question.
+const CHIPS: [LucideIcon, string, string][][] = [
+  [[Laptop, "Pick a laptop", PICK], [Gamepad2, "Gaming under $1.5k", "Gaming under $1,500"]],
+  [[Plane, "Light for travel", "Light for travel"], [BadgeHelp, "Like-new?", "What does like-new mean?"]],
+  [[Copy, "Compare two", "Compare two laptops"], [ShieldCheck, "Is used safe?", "Is used safe?"]],
 ];
 const COMPARE = "Compare these two";
 const BOX = 118; // the field grows to about five lines, then scrolls
@@ -322,12 +323,11 @@ export default function AskScreen() {
               <div ref={middle} className="grid min-h-0 flex-1 place-items-center overflow-hidden">
                 {orb > 60 && <Orb size={orb} label="Kaido AI" />}
               </div>
-              {/* Staggered rows like the reference: a long row bleeds off both edges, clipped here (no page overflow). */}
-              <div className="grid shrink-0 justify-items-center gap-2 overflow-hidden pb-1">
+              <div className="grid shrink-0 justify-items-center gap-2 px-3 pb-1">
                 {CHIPS.map((row, r) => (
-                  <div key={r} className="flex gap-2 whitespace-nowrap">
-                    {row.map(([Icon, label]) => (
-                      <button key={label} type="button" onClick={() => say(label)} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white px-4 text-[14.5px] font-medium whitespace-nowrap transition active:scale-95">
+                  <div key={r} className="flex flex-wrap justify-center gap-2">
+                    {row.map(([Icon, label, q]) => (
+                      <button key={label} type="button" onClick={() => say(q)} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white px-3.5 text-[14px] font-medium whitespace-nowrap transition active:scale-95">
                         <Icon size={19} strokeWidth={1.7} /> {label}
                       </button>
                     ))}
