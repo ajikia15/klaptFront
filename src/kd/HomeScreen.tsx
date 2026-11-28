@@ -121,7 +121,7 @@ export default function HomeScreen() {
 const Cards = ({ ls }: { ls: LaptopT[] }) => (
   <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
     {ls.map((l) => (
-      <ProductCard key={l.id} l={l} imgH="h-[100px] md:h-[140px]" />
+      <ProductCard key={l.id} l={l} />
     ))}
   </div>
 );

@@ -5,7 +5,7 @@ import type { LaptopT } from "@/interfaces/laptopT";
 import { useAuth } from "@/context/AuthContext";
 import { useToasts } from "@/assets/Toasts";
 import { useAddToFavorites, useFavoriteStatus, useRemoveFromFavorites } from "@/hooks/useFavorites";
-import { SHOP, waLink } from "./content";
+import { CONDITIONS, SHOP, waLink } from "./content";
 
 // The round white control of the reference (back, cart, close, filters).
 const circ = "grid size-[50px] shrink-0 place-items-center rounded-full bg-white text-ink transition active:scale-95";
@@ -67,37 +67,38 @@ export function HeartToggle({ id, className = "" }: { id: number; className?: st
   );
 }
 
-export function ProductCard({ l, imgH = "h-[112px]" }: { l: LaptopT; imgH?: string }) {
-  const badge = badgeOf(l);
+// Design board C2: the laptop on a soft grey panel, then only its name, price and condition.
+export function ProductCard({ l, imgH = "h-[128px] md:h-[160px]" }: { l: LaptopT; imgH?: string }) {
   return (
     <Link
       to="/laptop/$laptopId"
       params={{ laptopId: String(l.id) }}
-      className="group relative block overflow-hidden rounded-[26px] bg-white transition hover:-translate-y-0.5"
+      className="group block rounded-[24px] bg-white p-1.5 pb-3 transition hover:-translate-y-0.5"
     >
-      <div className={`relative grid place-items-center bg-gradient-to-b from-[#fdfdfd] to-[#ececee] ${imgH}`}>
+      <div className={`grid place-items-center overflow-hidden rounded-[19px] bg-[#f4f4f5] ${imgH}`}>
         {l.images[0] ? (
-          <img src={l.images[0]} alt={l.title} className="absolute inset-0 m-auto size-[78%] object-contain transition group-hover:scale-[1.03]" />
+          <img src={l.images[0]} alt={l.title} className="max-h-[82%] w-[82%] object-contain transition group-hover:scale-[1.03]" />
         ) : (
           <span className="text-xs text-mute">No photo yet</span>
         )}
-        {badge && <Pill className="absolute top-3 left-3 bg-[#ececee]">{badge}</Pill>}
-        <HeartToggle id={l.id} className="absolute top-2.5 right-2.5" />
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 px-3.5 pt-2.5 pb-3">
-        <div className="col-span-2 truncate text-[15px] font-semibold tracking-tight">{l.title}</div>
-        <div className="truncate text-[11px] text-mute">{specLine(l)}</div>
-        <div className="row-span-2 text-[17px] font-bold tracking-tight tabular-nums">{money(l.price)}</div>
-        <Meta l={l} />
+      <div className="px-2 pt-2.5">
+        <div className="truncate text-[15px] font-semibold tracking-tight">{l.title}</div>
+        <div className="mt-0.5 text-base font-bold tracking-tight tabular-nums">{money(l.price)}</div>
+        <div className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#6b6b70]">
+          <span className={`size-1.5 shrink-0 rounded-full ${condDot(l)}`} />
+          {CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition)}
+        </div>
       </div>
     </Link>
   );
 }
 
-export const Screen = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
+// bar: the page has a fixed bar at the bottom on phones, so the footer leaves room for it.
+export const Screen = ({ children, className = "", bar = false }: { children: ReactNode; className?: string; bar?: boolean }) => (
   <>
     <div className={`mx-auto w-full max-w-[1100px] pb-16 ${className}`}>{children}</div>
-    <Footer />
+    <Footer bar={bar} />
   </>
 );
 
@@ -107,10 +108,10 @@ const FOOT: [string, [string, LinkProps][]][] = [
   ["About", [["About us", { to: "/about" }]]],
 ];
 
-function Footer() {
+function Footer({ bar }: { bar: boolean }) {
   const wa = waLink();
   return (
-    <footer className="mx-auto grid w-full max-w-[1100px] gap-6 border-t border-line px-5 py-10 text-[15px] sm:grid-cols-4">
+    <footer className={`mx-auto grid w-full max-w-[1100px] gap-6 border-t border-line px-5 py-10 text-[15px] sm:grid-cols-4 ${bar ? "max-md:pb-32" : ""}`}>
       <div className="font-semibold">{SHOP.name}</div>
       {FOOT.map(([group, links]) => (
         <div key={group}>

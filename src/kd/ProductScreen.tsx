@@ -1,44 +1,93 @@
 import { useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
-import { ArrowLeft, BatteryMedium, ChevronDown, Cpu, Monitor, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Eye, MessageCircle, Tag, Truck } from "lucide-react";
 import { laptopQ } from "./data";
 import type { LaptopT } from "@/interfaces/laptopT";
-import { Circle, HeartToggle, Pill, Screen, badgeOf, cap, condDot, money } from "./ui";
-import { CHECKS, CONDITIONS } from "./content";
-import { Todo, WhatsApp } from "./InfoScreens";
+import { Circle, HeartToggle, Screen, money } from "./ui";
+import { CHECKS, CONDITIONS, waLink } from "./content";
+import { Todo } from "./InfoScreens";
+
+// Laptop page, design board round 4 A (locked 2026-11-29, https://claude.ai/artifact/A2nD54t2nLEG5AegWErLaA):
+// a plain grey photo stage, a white drawer over it, spec cards in the orb's colours, a quiet bar at the bottom.
 
 const SPECS: [string, (l: LaptopT) => string][] = [
-  ["Processor", (l) => `${l.processorModel} · ${l.cores} cores / ${l.threads} threads`],
-  ["Graphics", (l) => [l.gpuModel, l.vram && `${l.vram} VRAM`].filter(Boolean).join(" · ")],
+  ["Processor", (l) => `${l.processorModel}, ${l.cores} cores`],
+  ["Graphics", (l) => [l.gpuModel, l.vram].filter(Boolean).join(", ")],
   ["Memory", (l) => `${l.ram} ${l.ramType}`],
   ["Storage", (l) => `${l.storageCapacity} ${l.storageType}`],
-  ["Screen", (l) => `${l.screenSize} · ${l.screenResolution} · ${l.refreshRate}`],
+  ["Screen", (l) => `${l.screenSize}, ${l.screenResolution}, ${l.refreshRate}`],
   ["Keyboard", (l) => l.backlightType],
   ["Weight", (l) => (l.weight ? `${l.weight} kg` : "")],
   ["Year", (l) => String(l.year)],
 ];
 
+const num = (s: string) => parseFloat(s) || 0;
+
+type Card = { label: string; icon: string; pre?: string; big: string; unit?: string; hint: string };
+
+// ponytail: plain-words hints from simple thresholds on the listing's own fields; tune the cut-offs here.
+function cardsOf(l: LaptopT): Card[] {
+  const gpu = /^(RTX|GTX|RX)\s*(.+)$/i.exec(l.gpuModel);
+  const tier = Number(/(\d{4})/.exec(l.gpuModel)?.[1] ?? 0) % 100;
+  const intel = /i(\d)-(\d{2})/.exec(l.processorModel);
+  const ryzen = /Ryzen\s*(\d)/i.exec(l.processorModel);
+  const ram = num(l.ram);
+  const tb = /TB/i.test(l.storageCapacity);
+  const disk = num(l.storageCapacity);
+  const hz = num(l.refreshRate);
+  const kg = num(l.weight ?? "");
+  const cards: Card[] = [
+    {
+      label: "Graphics",
+      icon: "/3d/spec-graphics.webp",
+      ...(l.graphicsType === "Integrated" ? { big: "Built-in" } : gpu ? { pre: gpu[1].toUpperCase(), big: gpu[2] } : { big: l.gpuModel }),
+      hint:
+        l.graphicsType === "Integrated" ? "Everyday tasks and video" : tier >= 80 ? "Top graphics for any game" : tier >= 60 ? "New games at high settings" : tier >= 50 ? "Most games at good settings" : "Lighter and older games",
+    },
+    {
+      label: "Processor",
+      icon: "/3d/spec-processor.webp",
+      ...(intel ? { big: `i${intel[1]}`, unit: `${intel[2]}th gen` } : ryzen ? { pre: "Ryzen", big: ryzen[1] } : { big: l.processorModel }),
+      hint: l.cores >= 12 ? "Fast with heavy apps" : l.cores >= 8 ? "Quick with many apps open" : "Smooth for everyday work",
+    },
+    { label: "Memory", icon: "/3d/spec-memory.webp", big: String(ram), unit: "GB", hint: ram >= 32 ? "Heavy work and lots of apps" : ram >= 16 ? "Lots of tabs at once" : "Everyday tasks" },
+    {
+      label: "Storage",
+      icon: "/3d/spec-storage.webp",
+      big: String(disk),
+      unit: tb ? "TB" : "GB",
+      hint: tb ? "Room for big games" : disk >= 512 ? "Room for a few big games" : "Apps and documents",
+    },
+    { label: "Screen", icon: "/3d/spec-screen.webp", big: String(hz), unit: "Hz", hint: hz >= 120 ? `Smooth motion, ${l.screenSize}` : `${l.screenSize} screen` },
+  ];
+  if (kg) cards.push({ label: "Weight", icon: "/3d/spec-weight.webp", big: String(kg), unit: "kg", hint: kg < 1.8 ? "Light to carry every day" : kg < 2.3 ? "Fine to carry now and then" : "Best on a desk" });
+  return cards;
+}
+
+const GOOD_FOR: Record<string, string> = { gaming: "Gaming", productivity: "Work and study", portable: "Carrying around" };
+
 export default function ProductScreen() {
   const { laptopId } = useParams({ from: "/laptop/$laptopId" });
-  const { i18n } = useTranslation();
   const { data: l, isError } = useQuery(laptopQ(Number(laptopId)));
   const [shown, setShown] = useState(0);
-  const [specs, setSpecs] = useState(false);
+  const [condOpen, setCondOpen] = useState(false);
+  const [specsOpen, setSpecsOpen] = useState(false);
 
   if (isError) return <Screen className="px-5 pt-20 text-center text-mute">This laptop isn't listed any more. <Link to="/search" className="text-ink underline">See the others</Link></Screen>;
   if (!l) return <Screen className="h-[70vh] animate-pulse">{null}</Screen>;
 
-  const lang = i18n.language as keyof LaptopT["description"];
-  const desc = l.description?.[lang] || l.description?.en || l.description?.ka || l.description?.ru || l.shortDesc;
-  const badge = badgeOf(l);
   const cond = CONDITIONS.find((c) => c.key === l.condition);
+  const isNew = l.condition === "new";
+  const condName = cond?.t ?? l.condition;
+  const know = l.graphicsType === "Dedicated" ? [`The ${l.gpuModel} is hungry on the battery, so plan to game plugged in.`] : [];
+  const goodFor = (l.tag ?? []).map((t) => GOOD_FOR[t]).filter(Boolean);
+  const wa = waLink(`Hi, I'm interested in the ${l.title} (listing ${l.id})`);
 
   return (
-    <Screen className="md:grid md:grid-cols-2 md:items-start md:gap-6 md:px-5 md:pt-4">
-      <div>
-        <div className="relative z-10 flex justify-between px-[22px] pt-3.5 md:px-0">
+    <Screen bar className="md:grid md:grid-cols-[minmax(0,1fr)_440px] md:items-start md:gap-6 md:px-5 md:pt-4">
+      <div className="sticky top-0 h-[410px] bg-gradient-to-b from-[#f6f6f7] to-[#ececee] md:top-4 md:h-[640px] md:overflow-hidden md:rounded-[36px]">
+        <div className="absolute inset-x-[18px] top-3.5 z-10 flex justify-between">
           <Circle label="Back" onClick={() => history.back()}>
             <ArrowLeft size={22} strokeWidth={1.7} />
           </Circle>
@@ -46,93 +95,132 @@ export default function ProductScreen() {
             <HeartToggle id={l.id} />
           </span>
         </div>
+        {l.images[shown] && (
+          <img
+            src={l.images[shown]}
+            alt={l.title}
+            className="absolute top-[78px] left-1/2 max-h-[210px] w-[300px] -translate-x-1/2 object-contain drop-shadow-[0_24px_18px_rgba(0,0,0,.14)] md:top-[120px] md:max-h-[360px] md:w-[min(540px,82%)]"
+          />
+        )}
+        {l.images.length > 1 && (
+          <div className="absolute inset-x-0 top-[300px] flex justify-center gap-2 md:top-auto md:bottom-6">
+            {l.images.slice(0, 5).map((src, i) => (
+              <button
+                key={src + i}
+                type="button"
+                aria-label={`Photo ${i + 1}`}
+                aria-pressed={i === shown}
+                onClick={() => setShown(i)}
+                className={`grid h-[46px] w-[58px] place-items-center rounded-[14px] border-2 bg-white p-1 md:h-14 md:w-[72px] ${i === shown ? "border-ink" : "border-white"}`}
+              >
+                <img src={src} alt="" className="size-full object-contain" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-        <div className="relative -mt-10 h-[330px] md:mt-0 md:h-[460px]">
-          <div className="absolute top-[226px] left-1/2 h-[66px] w-[236px] -translate-x-1/2 rounded-[50%] border border-[#c9c9cc] bg-[radial-gradient(closest-side,rgba(255,255,255,.9),rgba(255,255,255,.15))] md:top-[330px] md:h-[96px] md:w-[360px]" />
-          {l.images[shown] && (
-            <img
-              src={l.images[shown]}
-              alt={l.title}
-              className="absolute top-[78px] left-1/2 z-[2] max-h-[180px] w-[230px] -translate-x-1/2 object-contain drop-shadow-[0_24px_18px_rgba(0,0,0,.14)] md:top-[70px] md:max-h-[280px] md:w-[360px]"
-            />
-          )}
-          {l.images.length > 1 && (
-            <div className="absolute top-24 right-5 z-[3] grid gap-2">
-              {l.images.slice(0, 4).map((src, i) => (
-                <button
-                  key={src}
-                  type="button"
-                  aria-label={`Photo ${i + 1}`}
-                  aria-pressed={i === shown}
-                  onClick={() => setShown(i)}
-                  className={`grid h-[58px] w-16 place-items-center overflow-hidden rounded-[18px] bg-white p-1.5 ${i === shown ? "ring-2 ring-ink" : ""}`}
-                >
-                  <img src={src} alt="" className="size-full object-contain" />
-                </button>
-              ))}
+      <div className="relative z-[1] -mt-6 rounded-t-[36px] bg-white px-[22px] pt-3 pb-8 shadow-[0_-10px_30px_rgba(0,0,0,.04)] md:mt-0 md:rounded-[36px] md:px-7 md:pt-7 md:pb-0 md:shadow-none">
+        <div className="mx-auto mb-3.5 h-1 w-[46px] rounded-full bg-[#dedee0] md:hidden" />
+        <h1 className="text-[28px] font-semibold tracking-[-0.03em]">{l.title}</h1>
+        <div className="mt-1 text-base text-[#6b6b70]">
+          {l.tag?.includes("gaming") ? "Gaming laptop" : "Laptop"}, {l.year} model
+        </div>
+
+        <div className="mt-4 rounded-[18px] bg-[#f2f2f2]">
+          <button type="button" aria-expanded={condOpen} onClick={() => setCondOpen(!condOpen)} className="flex min-h-[52px] w-full items-center gap-2.5 px-4 text-left text-base">
+            <span className={`size-[9px] shrink-0 rounded-full ${isNew ? "bg-ok" : "bg-star"}`} />
+            <span className="flex-1">
+              <strong className="font-semibold">{condName}.</strong> {cond?.d}
+            </span>
+            <ChevronDown size={20} strokeWidth={1.8} className={`shrink-0 transition ${condOpen ? "rotate-180" : ""}`} />
+          </button>
+          {condOpen && (
+            <div className="px-4 pb-4 text-[15px] leading-snug">
+              {isNew ? (
+                <p>You look it over yourself before you pay.</p>
+              ) : (
+                <>
+                  <p>Here is what we found when we checked it.</p>
+                  <p className="mt-1.5 text-sm">
+                    <Todo>this laptop's own test results</Todo>
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {CHECKS.map((c) => (
+                      <span key={c.t} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[13.5px]">
+                        <Check size={14} strokeWidth={2.6} className="text-ok" /> {c.t} checked
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
 
-        <div className="relative z-[3] mx-auto flex h-[38px] w-max items-center rounded-full bg-white px-2 text-[12px]" aria-label="Key parts">
+        <div className="-mx-[22px] mt-[18px] flex gap-2.5 overflow-x-auto px-[22px] pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-2 md:overflow-visible md:px-0">
+          {cardsOf(l).map((c, i) => (
+            <div
+              key={c.label}
+              className={`flex h-[168px] w-[150px] shrink-0 flex-col justify-between rounded-[26px] p-3.5 md:h-auto md:min-h-[150px] md:w-auto md:gap-3 md:rounded-[22px] md:p-3 ${
+                i ? "bg-[#f3f3f4]" : "bg-[radial-gradient(130%_120%_at_100%_0%,#dfe6fb_0%,#ebe7fb_45%,#f3f4f6_100%)]"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-1.5">
+                <span className="text-[15px] leading-tight font-medium md:text-[13.5px]">{c.label}</span>
+                <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-white md:size-10">
+                  <img src={c.icon} alt="" className="size-10 object-contain md:size-8" />
+                </span>
+              </div>
+              <div>
+                <div className="flex items-baseline gap-1 whitespace-nowrap">
+                  {c.pre && <span className="text-[13px] font-semibold">{c.pre}</span>}
+                  <span className={`leading-none font-semibold tracking-[-0.04em] ${c.big.length > 5 ? "text-2xl" : "text-[38px] md:text-[30px]"}`}>{c.big}</span>
+                  {c.unit && <span className="text-sm font-medium">{c.unit}</span>}
+                </div>
+                <div className="mt-1.5 text-xs leading-snug text-[#6b6b70]">{c.hint}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {know.length > 0 && (
+          <>
+            <h2 className="mt-[26px] mb-2.5 text-[17px] font-semibold">Good to know</h2>
+            <div className="grid gap-2 text-[15px] leading-snug text-[#333336]">
+              {know.map((k) => (
+                <p key={k}>{k}</p>
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="mt-[22px] grid grid-cols-3 gap-2 border-y border-line py-3.5 text-center text-[12.5px] leading-tight text-[#55555a]">
           {[
-            [Cpu, l.processorModel],
-            [Zap, l.gpuModel],
-            [Monitor, l.refreshRate],
-            [BatteryMedium, l.weight ? `${l.weight} kg` : ""],
-          ].map(([Icon, v], i) => {
-            const I = Icon as typeof Cpu;
+            [Eye, "See it before you pay"],
+            [Truck, "We bring it to you in Tbilisi"],
+            [Tag, "Best prices"],
+          ].map(([Icon, t]) => {
+            const I = Icon as typeof Eye;
             return (
-              <span key={i} title={String(v)} className={`flex items-center gap-1.5 px-3 ${i ? "border-l border-line" : ""}`}>
-                <I size={16} strokeWidth={1.7} />
-                <span className="hidden md:inline">{v as string}</span>
-              </span>
+              <div key={t as string} className="flex flex-col items-center gap-1.5">
+                <I size={22} strokeWidth={1.6} className="text-ink" />
+                {t as string}
+              </div>
             );
           })}
         </div>
-      </div>
 
-      <div className="mt-4 rounded-t-[40px] bg-white px-[22px] pt-3.5 pb-10 md:mt-[78px] md:rounded-[40px] md:pt-8">
-        <div className="mx-auto mb-3 h-1 w-[46px] rounded-full bg-[#dedee0] md:hidden" />
-        {badge && <Pill>{badge}</Pill>}
-        <h1 className="mt-2 text-[26px] font-semibold tracking-[-0.03em]">{l.title}</h1>
-        <div className="mt-1 text-base text-[#6b6b70]">
-          {l.brand} {l.graphicsType === "Dedicated" ? "laptop with dedicated graphics" : "laptop"}, {l.year}
-        </div>
-        <div className="mt-1.5 flex items-center gap-2 text-sm text-[#55555a]">
-          <span className={`size-[7px] rounded-full ${condDot(l)}`} />
-          <span>
-            {cap(l.condition)}
-            {cond && <span className="text-mute">: {cond.d}</span>}
-          </span>
-        </div>
-        <div className="mt-3 flex items-center gap-3">
-          <span className="text-2xl font-bold tracking-tight tabular-nums">{money(l.price)}</span>
-        </div>
-        <p className="mt-1.5 text-[15px] leading-snug text-[#55555a]">{desc}</p>
-
-        <div className="mt-3 flex items-end justify-between gap-3">
-          <div>
-            <div className="text-[17px] font-semibold">Configuration</div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {[l.ram, `${l.storageCapacity} ${l.storageType}`, l.refreshRate].map((c) => (
-                <span key={c} className="inline-flex h-8 items-center rounded-full border border-line px-3 text-[13px] font-medium text-neutral-700">
-                  {c}
-                </span>
-              ))}
-            </div>
-          </div>
-          <button type="button" aria-expanded={specs} onClick={() => setSpecs(!specs)} className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium">
-            All specs <ChevronDown size={16} className={`transition ${specs ? "rotate-180" : ""}`} />
-          </button>
-        </div>
-        {specs && (
-          <dl className="mt-3 divide-y divide-line text-sm">
+        <button type="button" aria-expanded={specsOpen} onClick={() => setSpecsOpen(!specsOpen)} className="mt-1 flex h-[54px] w-full items-center justify-between border-b border-line text-base font-semibold">
+          All specs <ChevronDown size={20} strokeWidth={1.8} className={`transition ${specsOpen ? "rotate-180" : ""}`} />
+        </button>
+        {specsOpen && (
+          <dl className="text-sm">
             {SPECS.map(([k, f]) => {
               const v = f(l);
               return v ? (
-                <div key={k} className="flex justify-between gap-4 py-2.5">
-                  <dt className="text-mute">{k}</dt>
+                <div key={k} className="flex justify-between gap-3 border-b border-line py-2.5">
+                  <dt className="text-[#6b6b70]">{k}</dt>
                   <dd className="text-right">{v}</dd>
                 </div>
               ) : null;
@@ -140,29 +228,37 @@ export default function ProductScreen() {
           </dl>
         )}
 
-        {/* ponytail: one shop-wide checklist; per-laptop results need a field on the listing. */}
-        <div className="mt-5">
-          <div className="text-[17px] font-semibold">Tested by us</div>
-          <p className="mt-1 text-sm text-[#55555a]">
-            We checked the {CHECKS.map((c) => c.t.toLowerCase()).join(", ")} and more before listing it. Anything that isn't perfect is written above.{" "}
-            <Link to="/how-we-test" className="underline">
-              How we test
-            </Link>
-          </p>
-          <p className="mt-1 text-sm">
-            <Todo>this laptop's own test results</Todo>
-          </p>
-        </div>
+        {goodFor.length > 0 && (
+          <>
+            <h2 className="mt-6 mb-2.5 text-[17px] font-semibold">Good for</h2>
+            <div className="flex flex-wrap gap-2">
+              {goodFor.map((g) => (
+                <span key={g} className="inline-flex h-9 items-center rounded-full bg-[#f2f2f2] px-3.5 text-sm">
+                  {g}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
 
-        {/* No cart or checkout: the shopper asks the assistant or messages the shop. */}
-        <Link
-          to="/ask"
-          search={{ l: l.id }}
-          className="mt-4 flex h-14 items-center justify-center gap-3 rounded-full bg-ink text-lg font-medium text-white transition active:scale-[.98]"
-        >
-          Ask about this laptop <Sparkles size={20} fill="currentColor" />
-        </Link>
-        <WhatsApp text={`Hi, I'm interested in the ${l.title} (listing ${l.id})`} className="mt-2 flex h-14 w-full text-lg" />
+        {/* Fixed at the bottom on phones; the foot of the panel on desktop. No cart: ask the assistant or message the shop. */}
+        <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 border-t border-line bg-white/95 px-4 pt-3 pb-[max(22px,env(safe-area-inset-bottom))] backdrop-blur-lg md:sticky md:-mx-7 md:mt-6 md:px-7 md:pb-5">
+          <div className="min-w-0 flex-1">
+            <div className="text-[22px] font-bold tracking-tight tabular-nums">{money(l.price)}</div>
+            <div className="truncate text-[12.5px] text-[#6b6b70]">
+              {l.title}, {condName.toLowerCase()}
+            </div>
+          </div>
+          <Link to="/ask" search={{ l: l.id }} className="inline-flex h-[54px] items-center gap-2 rounded-full bg-[#e6ecfc] px-[22px] text-base font-medium text-[#2b409b] transition active:scale-[.98]">
+            <span className="size-[18px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#fff_0%,#ccc2f5_45%,#99b3f5_75%,#b8ebe0_100%)] shadow-[inset_0_0_0_1px_rgba(255,255,255,.7)]" />
+            Ask about it
+          </Link>
+          {wa && (
+            <a href={wa} target="_blank" rel="noreferrer" aria-label="Message us on WhatsApp" className="grid size-[54px] shrink-0 place-items-center rounded-full border border-[#dcdce0] bg-white text-[#3a3a3e]">
+              <MessageCircle size={22} strokeWidth={2} />
+            </a>
+          )}
+        </div>
       </div>
     </Screen>
   );

@@ -16,12 +16,11 @@ export default function ListScreen() {
   const { term, tag } = useSearch({ from: "/search" });
   const navigate = useNavigate({ from: "/search" });
   const [sort, setSort] = useState(0);
-  const [searching, setSearching] = useState(!!term);
   const { data: all = [] } = useAllLaptops();
   // ponytail: first 100 matches, sorted here; server-side sort and paging when the shop outgrows it.
   const { data } = useQuery(searchQ(term, tag));
   const list = [...((data?.data as LaptopT[]) ?? [])].sort(SORTS[sort].fn);
-  const title = term ? `“${term}”` : tag ? `${cap(tag)} laptops` : "All laptops";
+  const title = tag ? `${cap(tag)} laptops` : "Laptops";
 
   return (
     <Screen>
@@ -30,34 +29,33 @@ export default function ListScreen() {
           <ArrowLeft size={22} strokeWidth={1.7} />
         </Circle>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[22px] font-semibold tracking-tight">{title}</h1>
+          <h1 className="truncate text-[28px] font-bold tracking-[-0.03em]">{title}</h1>
           <div className="text-[15px] text-[#6b6b70]">{data ? `${data.total} ${data.total === 1 ? "product" : "products"}` : " "}</div>
         </div>
-        <Circle label="Search" onClick={() => setSearching((s) => !s)}>
-          <Search size={22} strokeWidth={1.7} />
-        </Circle>
       </div>
 
-      {searching && (
-        <form
-          className="px-4 pt-3.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const v = new FormData(e.currentTarget).get("term")?.toString().trim();
-            navigate({ search: (s) => ({ ...s, term: v || undefined }) });
-          }}
-        >
-          <input name="term" defaultValue={term} autoFocus placeholder="Search laptops…" aria-label="Search laptops" className="h-[50px] w-full rounded-full bg-white px-5 text-base outline-none" />
-        </form>
-      )}
+      {/* Design board C1: the search is always there, the categories are pills under it. */}
+      <form
+        className="px-4 pt-3.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const v = new FormData(e.currentTarget).get("term")?.toString().trim();
+          navigate({ search: (s) => ({ ...s, term: v || undefined }) });
+        }}
+      >
+        <label className="flex h-[50px] items-center gap-2.5 rounded-full bg-white px-[18px] text-[#7d7d82]">
+          <Search size={20} strokeWidth={1.7} />
+          <input key={term} name="term" type="search" defaultValue={term} placeholder="Search laptops" aria-label="Search laptops" className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none" />
+        </label>
+      </form>
 
-      <div className="flex gap-2.5 overflow-x-auto px-4 pt-4 [scrollbar-width:none]">
+      <div className="flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none]">
         {[undefined, ...tagsOf(all)].map((t) => (
           <Link
             key={t ?? "all"}
             to="/search"
             search={(s) => ({ ...s, tag: t })}
-            className={`inline-flex h-[50px] shrink-0 items-center rounded-full px-[22px] text-base font-medium ${t === tag ? "bg-ink text-white" : "bg-white"}`}
+            className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium ${t === tag ? "bg-ink text-white" : "bg-white"}`}
           >
             {t ? cap(t) : "All"}
           </Link>
@@ -70,9 +68,9 @@ export default function ListScreen() {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-4 pt-3.5 md:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 px-4 pt-3.5 md:grid-cols-3 lg:grid-cols-4">
         {list.map((l) => (
-          <ProductCard key={l.id} l={l} imgH="h-[104px] md:h-[150px]" />
+          <ProductCard key={l.id} l={l} />
         ))}
       </div>
       {data && !list.length && <p className="px-5 pt-10 text-center text-mute">Nothing matches that. Try another category or ask Kaido AI.</p>}
