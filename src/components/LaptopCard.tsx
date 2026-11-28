@@ -1,6 +1,6 @@
 import { FC } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Maximize2 } from "@deemlol/next-icons";
+import { ArrowRight, Maximize2 } from "lucide-react";
 import HeartBtn from "./HeartBtn";
 import { LaptopT } from "@/interfaces/laptopT";
 import { Button } from "./ui/button";
