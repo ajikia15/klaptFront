@@ -137,6 +137,37 @@ void main(){
 }
 `;
 
+/** Aurora (board S4): a glass ball with soft curtains of lilac, blue and mint inside. */
+export const AURORA = `
+const vec3 LILAC = vec3(0.80, 0.76, 0.96);
+const vec3 BLUE = vec3(0.60, 0.70, 0.96);
+const vec3 DEEP = vec3(0.36, 0.46, 0.86);
+const vec3 MINT = vec3(0.72, 0.92, 0.88);
+float bandAt(int i){ return i == 0 ? uBands.x : (i == 1 ? uBands.y : uBands.z); }
+void main(){
+  Ball b = ball();
+  vec3 c = vec3(1.);
+  if (b.l < b.r + 0.02) {
+    float t = uDrift*0.25;
+    vec2 q = react(b.u*(1. + 0.35*(1. - b.n.z)), b);
+    c = mix(vec3(0.955, 0.96, 0.978), vec3(0.87, 0.89, 0.97), smoothstep(-1., 1., -q.y));
+    for (int i = 0; i < 3; i++) {
+      float fi = float(i);
+      float x = q.x - 0.38*(fi - 1.) - 0.18*sin(q.y*2.3 + t*(1. + 0.3*fi) + fi*2.1) - 0.08*sin(q.y*5. - t*1.7 + fi);
+      float wd = 0.08 + 0.03*fi + 0.07*bandAt(i) + 0.03*uThink;
+      float cur = exp(-x*x/(wd*wd))*smoothstep(1., 0.15, abs(q.y + 0.1*sin(q.x*3. + t)));
+      cur *= 0.6 + 0.4*noise(vec2(q.x*14., q.y*1.5 - t*2.));
+      vec3 col = i == 0 ? LILAC : (i == 1 ? BLUE : MINT);
+      c = mix(c, col, cur*0.78);
+    }
+    c += vec3(0.9, 0.88, 1.)*exp(-dot(q, q)*6.)*(0.12 + 0.35*uLevel + 0.2*uThink + 0.2*uInput);
+    c += pow(max(dot(b.n, lightDir()), 0.), 36.)*0.45;
+    c = mix(c, vec3(1.), b.fres*0.8);
+  }
+  gl_FragColor = compose(c, b, vec3(0.93, 0.93, 1.));
+}
+`;
+
 const UNIFORMS = ["uRes", "uTime", "uDrift", "uPulse", "uLevel", "uInput", "uThink", "uScale", "uSeed", "uBands", "uPtr", "uTap"] as const;
 type Program = { program: WebGLProgram; loc: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null> };
 
