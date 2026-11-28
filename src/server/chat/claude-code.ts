@@ -41,6 +41,9 @@ export const claudeCode: Answer = async (req, signal) => {
   );
   const stop = () => void p.kill();
   signal.addEventListener("abort", stop, { once: true });
+  p.stdin.on("error", () => {}); // no CLI: EPIPE here must not crash the process
+  // No CLI on this machine: a status for the route, not an empty answer.
+  if (!(await new Promise<boolean>((ok) => (p.once("spawn", () => ok(true)), p.once("error", () => ok(false)))))) return 503;
   p.stdin.end(prompt);
 
   let lines = "";

@@ -218,12 +218,13 @@ export const mock: Answer = async (req, signal) => {
   });
 };
 
-// Who answers (Liberta's order). Hosted (Render, Vercel or Netlify set RENDER, VERCEL, NETLIFY): Vertex, then AI Studio, then Haiku, by which keys
+// Who answers (Liberta's order). Hosted (RENDER, VERCEL, NETLIFY or AWS_LAMBDA_FUNCTION_NAME set): Vertex, then AI Studio, then Haiku, by which keys
 // are set. Local: the owner's own Claude Code login, never the API keys; LIBERTA_PROVIDER=mock for the demo,
 // =gemini to try Gemini locally (spends real credit, falls back to the mock).
 export async function provider(): Promise<{ answer: Answer; mode: string }> {
   const env = process.env;
-  const hosted = !!(env.RENDER || env.VERCEL || env.NETLIFY);
+  // Netlify sets NETLIFY at build time only; a running function has AWS_LAMBDA_FUNCTION_NAME instead.
+  const hosted = !!(env.RENDER || env.VERCEL || env.NETLIFY || env.AWS_LAMBDA_FUNCTION_NAME);
   if (!hosted && !["mock", "gemini"].includes(env.LIBERTA_PROVIDER ?? "")) {
     return { answer: (await import("./claude-code.ts")).claudeCode, mode: "claude-code" };
   }
