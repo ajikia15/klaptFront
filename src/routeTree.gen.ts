@@ -29,6 +29,8 @@ import { Route as AuthedAdminAddListingRouteImport } from './routes/_authed/admi
 import { Route as AuthedAdminListingsRouteImport } from './routes/_authed/admin/listings'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiChatFeedbackRouteImport } from './routes/api/chat.feedback'
+import { Route as ApiVoiceHearRouteImport } from './routes/api/voice.hear'
+import { Route as ApiVoiceSayRouteImport } from './routes/api/voice.say'
 import { Route as AuthedAdminEditListingLaptopIdRouteImport } from './routes/_authed/admin/edit-listing.$laptopId'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
 
@@ -131,6 +133,16 @@ const ApiChatFeedbackRoute = ApiChatFeedbackRouteImport.update({
   path: '/feedback',
   getParentRoute: () => ApiChatRoute,
 } as any)
+const ApiVoiceHearRoute = ApiVoiceHearRouteImport.update({
+  id: '/api/voice/hear',
+  path: '/api/voice/hear',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceSayRoute = ApiVoiceSayRouteImport.update({
+  id: '/api/voice/say',
+  path: '/api/voice/say',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthedAdminEditListingLaptopIdRoute =
   AuthedAdminEditListingLaptopIdRouteImport.update({
     id: '/edit-listing/$laptopId',
@@ -162,6 +174,8 @@ export interface FileRoutesByFullPath {
   '/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
+  '/api/voice/hear': typeof ApiVoiceHearRoute
+  '/api/voice/say': typeof ApiVoiceSayRoute
   '/admin/': typeof AuthedAdminIndexRoute
   '/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -184,6 +198,8 @@ export interface FileRoutesByTo {
   '/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
+  '/api/voice/hear': typeof ApiVoiceHearRoute
+  '/api/voice/say': typeof ApiVoiceSayRoute
   '/admin': typeof AuthedAdminIndexRoute
   '/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -209,6 +225,8 @@ export interface FileRoutesById {
   '/_authed/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
+  '/api/voice/hear': typeof ApiVoiceHearRoute
+  '/api/voice/say': typeof ApiVoiceSayRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
   '/_authed/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
@@ -234,6 +252,8 @@ export interface FileRouteTypes {
     | '/admin/listings'
     | '/api/auth/google'
     | '/api/chat/feedback'
+    | '/api/voice/hear'
+    | '/api/voice/say'
     | '/admin/'
     | '/admin/edit-listing/$laptopId'
     | '/api/auth/google/callback'
@@ -256,6 +276,8 @@ export interface FileRouteTypes {
     | '/admin/listings'
     | '/api/auth/google'
     | '/api/chat/feedback'
+    | '/api/voice/hear'
+    | '/api/voice/say'
     | '/admin'
     | '/admin/edit-listing/$laptopId'
     | '/api/auth/google/callback'
@@ -280,6 +302,8 @@ export interface FileRouteTypes {
     | '/_authed/admin/listings'
     | '/api/auth/google'
     | '/api/chat/feedback'
+    | '/api/voice/hear'
+    | '/api/voice/say'
     | '/_authed/admin/'
     | '/_authed/admin/edit-listing/$laptopId'
     | '/api/auth/google/callback'
@@ -299,6 +323,8 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRouteWithChildren
   LaptopLaptopIdRoute: typeof LaptopLaptopIdRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRouteWithChildren
+  ApiVoiceHearRoute: typeof ApiVoiceHearRoute
+  ApiVoiceSayRoute: typeof ApiVoiceSayRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -443,6 +469,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatFeedbackRouteImport
       parentRoute: typeof ApiChatRoute
     }
+    '/api/voice/hear': {
+      id: '/api/voice/hear'
+      path: '/api/voice/hear'
+      fullPath: '/api/voice/hear'
+      preLoaderRoute: typeof ApiVoiceHearRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/voice/say': {
+      id: '/api/voice/say'
+      path: '/api/voice/say'
+      fullPath: '/api/voice/say'
+      preLoaderRoute: typeof ApiVoiceSayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authed/admin/edit-listing/$laptopId': {
       id: '/_authed/admin/edit-listing/$laptopId'
       path: '/edit-listing/$laptopId'
@@ -529,6 +569,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRouteWithChildren,
   LaptopLaptopIdRoute: LaptopLaptopIdRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRouteWithChildren,
+  ApiVoiceHearRoute: ApiVoiceHearRoute,
+  ApiVoiceSayRoute: ApiVoiceSayRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

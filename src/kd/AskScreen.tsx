@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ArrowDown, ArrowLeft, AudioLines, BadgeHelp, Copy, Gamepad2, Laptop, Plane, Plus, RotateCcw, Send, ShieldCheck, Square, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
@@ -7,6 +7,9 @@ import { MAX, useConversation, type ChatCtx, type Msg } from "@/components/chat/
 import { Circle, money } from "./ui";
 import Orb from "./Orb";
 import { BudgetCard, Compare, Rec, USES, UseTiles, useLaptop, type Brief } from "./AskCards";
+
+// The voice models and their code load only when Voice is pressed.
+const VoiceMode = lazy(() => import("./voice/VoiceMode"));
 
 // Shopper sentences, not categories (cold-reader rule). "Help me pick a laptop" starts the guided questions;
 // the rest go to the AI as typed.
@@ -70,6 +73,7 @@ export default function AskScreen() {
   const [orb, setOrb] = useState(300);
   const [away, setAway] = useState(false); // the reader scrolled up: the down button shows
   const [used, setUsed] = useState(false); // the field was used: on phones the AI line gives its room back
+  const [voice, setVoice] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -389,11 +393,11 @@ export default function AskScreen() {
             />
             {draft.length > MAX - 100 && <span className="pointer-events-none absolute top-1.5 right-6 text-[11px] text-mute tabular-nums">{MAX - draft.length}</span>}
             <div className="-ml-2 flex items-center gap-2">
-              {/* ponytail: attachments and voice are buttons only for now (owner: voice comes later). */}
+              {/* ponytail: attachments are a button only for now. */}
               <button type="button" aria-label="Add a photo or file" onClick={() => soon("Adding photos and files")} className="mr-auto grid size-[46px] place-items-center rounded-full bg-chip">
                 <Plus size={22} strokeWidth={1.7} />
               </button>
-              <button type="button" onClick={() => soon("Voice mode")} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-white px-[18px] text-[17px] font-medium shadow-[inset_0_0_0_1px_#d9d9dc]">
+              <button type="button" onClick={() => setVoice(true)} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-white px-[18px] text-[17px] font-medium shadow-[inset_0_0_0_1px_#d9d9dc]">
                 <AudioLines size={20} strokeWidth={1.7} /> Voice
               </button>
               {/* Keys: without them React reuses one <button> for both, and the click on Stop can submit the question again. */}
@@ -417,6 +421,11 @@ export default function AskScreen() {
         {/* The AI label: one quiet line; once the field has been used it leaves phones (kept for screen readers). */}
         <p className={`mt-2 text-center text-[11px] leading-snug text-mute ${used ? "max-md:sr-only" : ""}`}>Kaido AI can be wrong. Check the details before you buy.</p>
       </div>
+      {voice && (
+        <Suspense fallback={null}>
+          <VoiceMode msgs={msgs} push={push} ctx={ctx} onClose={() => setVoice(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

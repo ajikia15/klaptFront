@@ -22,6 +22,7 @@ export const Body = z.object({
   context: z.object({ type: z.literal("laptop"), id: z.number().int().positive() }).optional(),
   cid: z.string().uuid().optional(), // random per conversation (log.server.ts)
   did: z.string().uuid().optional(), // random per browser
+  voice: z.boolean().optional(), // spoken answers (VOICE below)
 });
 export type Turn = z.infer<typeof Msg>;
 export type Context = NonNullable<z.infer<typeof Body>["context"]>;
@@ -56,6 +57,18 @@ export const pageFor = async (ctx?: Context) => {
     : `On the page of [l:${l.id}] ${l.title}. "This laptop" means this one.`;
 };
 
+// Voice mode: the answer is read out by the browser's voice. Goes after the cached prefix, like the page.
+export const VOICE = `# Voice mode
+The user is talking to you out loud and hears your answer read by a voice. These rules override "Showing a laptop" and "Format" above.
+- Talk like a shop assistant in a conversation: one or two short sentences, about 35 words at most. Open with a short sentence of a few words, so the voice can start at once.
+- At most one question, at the end.
+- Spoken words only: no lists, no markdown, no emoji. Keep the follow-up line [f:...] as usual: it shows as buttons and is never read out. Say prices as "2,500 lari". Say specs the way people say them: "16 gigs of RAM", "an RTX 4060".
+- To name a laptop from the stock, write only its code where its name would go, as in text: "The [l:3] is the lighter one." The voice reads the laptop's name and the screen shows its card. At most 2 laptops per answer.
+- The user's words come from speech recognition and can be wrong: read them generously. If you can't tell what they meant, ask them to say it again.`;
+
+// Requests that must answer fast (voice): Gemini thinks at "minimal" (~400 ms sooner to the first word).
+export const QUICK = new WeakSet<object>();
+
 export const buildRequest = async (messages: Turn[], page: string) => {
   const stock = await forSale();
   const req = {
@@ -74,24 +87,25 @@ export const buildRequest = async (messages: Turn[], page: string) => {
     // User text can't fake a tag.
     messages: messages.map((m) => ({ role: m.role, content: m.role === "user" ? m.content.replace(/</g, "‹") : m.content })),
   };
-  ALLOWED.set(req, new Set(stock.map((l) => l.id)));
+  ALLOWED.set(req, new Map(stock.map((l) => [l.id, l.title])));
   return req;
 };
 export type ChatRequest = Awaited<ReturnType<typeof buildRequest>>;
-const ALLOWED = new WeakMap<object, Set<number>>();
+const ALLOWED = new WeakMap<object, Map<number, string>>(); // id → title, the laptops for sale
 
 // Card codes: the model writes [l:ID]; only laptops for sale reach the reader, at most 3 different ones (a repeat stays:
 // it shows as the name again, the page draws one card per laptop). Look-alikes
 // ([L: 3], [l:3 ]) are normalised. A code split across chunks is held back until it closes.
-export const vetCodes = (req: object, max = 3) => {
-  const ok = ALLOWED.get(req) ?? new Set<number>();
+// `voice`: the code carries the laptop's name, [l:3|Lenovo Legion 5], for the voice to read.
+export const vetCodes = (req: object, max = 3, voice = false) => {
+  const ok = ALLOWED.get(req) ?? new Map<number, string>();
   const seen = new Set<number>();
   const fix = (s: string) =>
     s.replace(/\[\s*l\s*:\s*(\d+)\s*\]/gi, (_, d: string) => {
       const id = Number(d);
       if (!ok.has(id) || (!seen.has(id) && seen.size >= max)) return "";
       seen.add(id);
-      return `[l:${id}]`;
+      return voice ? `[l:${id}|${ok.get(id)!.replace(/[[\]|]/g, "")}]` : `[l:${id}]`;
     });
   let held = "";
   return new TransformStream<string, string>({
@@ -207,7 +221,7 @@ export const mock: Answer = async (req, signal) => {
   const q = req.messages[req.messages.length - 1].content;
   if (q === "/429") return 429;
   if (q === "/503") return 503;
-  const first = [...(ALLOWED.get(req) ?? [])][0];
+  const first = [...(ALLOWED.get(req)?.keys() ?? [])][0];
   const words = `This is the demo answer, no AI is connected. Here's one we have: ${first ? `[l:${first}]` : "nothing, the shop is empty."}`.split(/(?<= )/);
   let i = 0;
   return new ReadableStream<string>({

@@ -2,7 +2,7 @@
 // 400 bad input, 403 cross-site, 429 slow down, 503 off / no provider. Each turn is logged anonymously
 // after the answer ends (log.server.ts). Never console.* the body or the answer.
 import { createFileRoute } from "@tanstack/react-router";
-import { Body, OOPS, SLOW, buildRequest, enabled, limited, meterOf, pageFor, provider, vetCodes } from "@/server/chat/chat.server";
+import { Body, OOPS, QUICK, SLOW, VOICE, buildRequest, enabled, limited, meterOf, pageFor, provider, vetCodes } from "@/server/chat/chat.server";
 import { saveTurn } from "@/server/chat/log.server";
 
 const text = (body: BodyInit, status: number) =>
@@ -22,9 +22,11 @@ export const Route = createFileRoute("/api/chat")({
           return text(`bad request: ${i.path.join(".")} ${i.message}`.trim(), 400);
         }
         if (!enabled()) return text(OOPS, 503);
-        const { messages, context, cid, did } = body.data;
+        const { messages, context, cid, did, voice } = body.data;
 
-        const req = await buildRequest(messages, await pageFor(context));
+        const page = await pageFor(context);
+        const req = await buildRequest(messages, voice ? `${page}\n\n${VOICE}` : page);
+        if (voice) QUICK.add(req);
         const { answer, mode } = await provider();
         const out = await answer(req, request.signal);
 
@@ -33,7 +35,7 @@ export const Route = createFileRoute("/api/chat")({
           if (done || !cid) return;
           done = true;
           const { err, retry, ...usage } = meterOf(req);
-          const all = [...flags, ...(err && err !== "aborted" ? [err] : []), ...(retry ? [`retry:${retry}`] : [])];
+          const all = [...flags, ...(voice ? ["voice"] : []), ...(err && err !== "aborted" ? [err] : []), ...(retry ? [`retry:${retry}`] : [])];
           await saveTurn(cid, context ? `laptop:${context.id}` : "", messages, acc, { n: messages.length, mode, first, ms: Date.now() - t0, len: acc.length, flags: all, did, ...usage });
         };
         if (out === 429 || out === 503) {
@@ -53,7 +55,7 @@ export const Route = createFileRoute("/api/chat")({
           flush: () => end(), // awaited: a serverless function may freeze once the response ends
           cancel: () => end("error"),
         } as Transformer<string, string>);
-        return text(out.pipeThrough(vetCodes(req)).pipeThrough(tap).pipeThrough(new TextEncoderStream()), 200);
+        return text(out.pipeThrough(vetCodes(req, 3, voice)).pipeThrough(tap).pipeThrough(new TextEncoderStream()), 200);
       },
     },
   },

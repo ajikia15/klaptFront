@@ -1,0 +1,28 @@
+// Run: node --experimental-strip-types src/kd/voice/speech.check.ts
+import assert from "node:assert/strict";
+import { fit, followUps, heard, plainCodes, sentences, speakable, wav } from "./speech.ts";
+
+assert.equal(speakable("The [l:3|Lenovo Legion 5] is 2,500 ₾. **Light** too.\n[f:Anything lighter?|Compare]"), "The Lenovo Legion 5 is 2,500 lari. Light too.");
+assert.equal(speakable("Or the [l:4], if you game. [Gaming|Study]"), "Or the, if you game."); // a bare code or a stray bracket is never read
+assert.equal(plainCodes("The [l:3|Lenovo Legion 5] fits."), "The [l:3] fits.");
+assert.deepEqual(followUps("Fits you.\n[f:Anything lighter?| Compare |]"), ["Anything lighter?", "Compare"]);
+// Only finished sentences leave; decimals and an unfinished tail stay.
+assert.deepEqual(sentences("Sure. It weighs 2.5 kg! And the"), [["Sure.", "It weighs 2.5 kg!"], "And the"]);
+assert.deepEqual(sentences("Is that ok?"), [[], "Is that ok?"]); // the last one waits for the stream to end
+
+// Pieces stay under the limit, cut at a comma when there is one, and lose nothing.
+const long = "For university work you want something light, with a battery that lasts the day, and the ThinkPad does that well while staying cheap, and it also has a good keyboard for long essays at night.";
+const parts = fit(long);
+assert.ok(parts.length > 1 && parts.every((p) => p.length <= 180), String(parts));
+assert.ok(parts[0].endsWith(","));
+assert.equal(parts.join(" "), long);
+assert.deepEqual(fit("Short."), ["Short."]);
+
+// 16-bit mono WAV: 44-byte header, 2 bytes a sample.
+assert.equal(wav(new Float32Array(16_000)).size, 44 + 32_000);
+
+const seg = (text: string, no_speech_prob = 0.01, avg_logprob = -0.2) => ({ text, no_speech_prob, avg_logprob });
+const prompt = "Kaido laptop shop. ThinkPad, Legion, RTX 4060.";
+assert.equal(heard([seg(" I need a laptop for university.")], prompt), "I need a laptop for university.");
+assert.equal(heard([seg(" Thank you."), seg(" hmm", 0.95), seg(" Kaido laptop shop.")], prompt), ""); // phantom, no speech, prompt read back
+console.log("speech.check ok");

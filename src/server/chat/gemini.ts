@@ -1,7 +1,7 @@
 // Gemini as the answerer (from Liberta). The request stays the Anthropic body buildRequest makes; this only
 // translates it. Two doors to the same models: Vertex (VERTEX_API_KEY, Google Cloud billing) first, then
 // AI Studio (GEMINI_API_KEY). orElse falls through to the next when one fails before any text.
-import { NOPE, OOPS, meter, meterOf, track, type Answer, type ChatRequest } from "./chat.server.ts";
+import { NOPE, OOPS, QUICK, meter, meterOf, track, type Answer, type ChatRequest } from "./chat.server.ts";
 
 const MODEL = process.env.LIBERTA_GEMINI_MODEL ?? "gemini-3.1-flash-lite";
 const BLOCKED = /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/;
@@ -11,7 +11,7 @@ const body = (req: ChatRequest) => ({
   systemInstruction: { parts: [{ text: req.system.map((b) => b.text).join("\n\n") }] },
   contents: req.messages.map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.content }] })),
   // ponytail: thinking tokens count against maxOutputTokens, so the cap is loose; the prompt sets the length.
-  generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: "low" } },
+  generationConfig: { maxOutputTokens: 4000, thinkingConfig: { thinkingLevel: QUICK.has(req) ? "minimal" : "low" } },
 });
 
 type Chunk = {
