@@ -154,5 +154,8 @@ export function useConversation({ fresh = false, asking = false } = {}) {
     setBusy(false);
   };
 
-  return { ready, msgs, busy, err, turns, capped, ask, push, rate, stop, reset };
+  // For voice mode's own requests: this chat's id, so its turns are logged with the text ones, and the browser's.
+  const ids = () => ({ cid: (cid.current ||= crypto.randomUUID()), did: device() });
+
+  return { ready, msgs, busy, err, turns, capped, ask, push, rate, stop, reset, ids };
 }

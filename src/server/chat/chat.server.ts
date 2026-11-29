@@ -57,14 +57,39 @@ export const pageFor = async (ctx?: Context) => {
     : `On the page of [l:${l.id}] ${l.title}. "This laptop" means this one.`;
 };
 
+// What the voice calls each laptop: the brand and the fewest model words that tell it apart from the rest of the
+// stock, at least up to the first word with a digit ("MSI GF63", "Lenovo Legion Slim 5 16"). Two of the same model add
+// what the title says next ("Acer Nitro 5 2022"). No model on the listing: the title.
+export const spokenNames = (ls: Pick<LaptopT, "id" | "title" | "brand" | "model">[]) => {
+  const words = (s: string) => s.split(/\s+/).filter(Boolean);
+  const ms = ls.map((l) => words(l.model ?? ""));
+  return new Map(
+    ls.map((l, i) => {
+      const own = ms[i];
+      if (!own.length) return [l.id, l.title];
+      const head = (w: string[], k: number) => w.slice(0, k).join(" ");
+      const digit = own.findIndex((w) => /\d/.test(w));
+      let k = 1;
+      while (k < own.length && (k <= digit || ms.some((o, j) => j !== i && head(o, k) === head(own, k)))) k++;
+      const name = [l.brand, ...own.slice(0, k)].join(" ");
+      if (!ms.some((o, j) => j !== i && o.join(" ") === own.join(" "))) return [l.id, name];
+      const rest = l.title.startsWith(name) ? words(l.title.slice(name.length).replace(/[()]/g, "")).slice(0, 3) : [];
+      return [l.id, rest.length ? `${name} ${rest.join(" ")}` : l.title];
+    }),
+  );
+};
+
 // Voice mode: the answer is read out by the browser's voice. Goes after the cached prefix, like the page.
 export const VOICE = `# Voice mode
 The user is talking to you out loud and hears your answer read by a voice. These rules override "Showing a laptop" and "Format" above.
 - Talk like a shop assistant in a conversation: one or two short sentences, about 35 words at most. Open with a short sentence of a few words, so the voice can start at once.
 - At most one question, at the end.
 - Spoken words only: no lists, no markdown, no emoji. Keep the follow-up line [f:...] as usual: it shows as buttons and is never read out. Say prices as "2,500 lari". Say specs the way people say them: "16 gigs of RAM", "an RTX 4060".
-- To name a laptop from the stock, write only its code where its name would go, as in text: "The [l:3] is the lighter one." The voice reads the laptop's name and the screen shows its card. At most 2 laptops per answer.
-- The user's words come from speech recognition and can be wrong: read them generously. If you can't tell what they meant, ask them to say it again.`;
+- To name a laptop from the stock, write only its code where its name would go, as in text: "The [l:3] is the lighter one." The voice reads a short name for it and the screen shows its card. Never say a laptop's name or model yourself, and don't follow the code with its specs: name a spec only when it's the reason it fits. At most 2 laptops per answer.
+- A downside comes once: the first time you recommend a laptop, and only if it matters for what they told you. Never repeat a downside already said in this conversation, and don't end every answer with one.
+- The user's words come from speech recognition and can be wrong: read them generously. If you can't tell what they meant, ask them to say it again.
+- When you ask what they'll mostly use the laptop for, end that question with [ask:use]; when you ask how much they want to spend, end it with [ask:budget]. The screen shows tap answers for these; they're never read out. Ask one of them at a time. Their tapped answers come back like "Gaming" or "Up to 2,000 ₾".
+- When the user says goodbye or that they're done, say a short goodbye in one sentence and end with [end], with no follow-up line. The voice stops after it.`;
 
 // Requests that must answer fast (voice): Gemini thinks at "minimal" (~400 ms sooner to the first word).
 export const QUICK = new WeakSet<object>();
@@ -87,16 +112,16 @@ export const buildRequest = async (messages: Turn[], page: string) => {
     // User text can't fake a tag.
     messages: messages.map((m) => ({ role: m.role, content: m.role === "user" ? m.content.replace(/</g, "‹") : m.content })),
   };
-  ALLOWED.set(req, new Map(stock.map((l) => [l.id, l.title])));
+  ALLOWED.set(req, spokenNames(stock));
   return req;
 };
 export type ChatRequest = Awaited<ReturnType<typeof buildRequest>>;
-const ALLOWED = new WeakMap<object, Map<number, string>>(); // id → title, the laptops for sale
+const ALLOWED = new WeakMap<object, Map<number, string>>(); // id → spoken name, the laptops for sale
 
 // Card codes: the model writes [l:ID]; only laptops for sale reach the reader, at most 3 different ones (a repeat stays:
 // it shows as the name again, the page draws one card per laptop). Look-alikes
 // ([L: 3], [l:3 ]) are normalised. A code split across chunks is held back until it closes.
-// `voice`: the code carries the laptop's name, [l:3|Lenovo Legion 5], for the voice to read.
+// `voice`: the code carries the laptop's spoken name, [l:3|Lenovo Legion 5], for the voice to read.
 export const vetCodes = (req: object, max = 3, voice = false) => {
   const ok = ALLOWED.get(req) ?? new Map<number, string>();
   const seen = new Set<number>();

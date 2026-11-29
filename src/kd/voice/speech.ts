@@ -11,8 +11,12 @@ export const speakable = (s: string) =>
     .replace(/[*#_`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-// For the history and the cards: the plain code, as the text chat writes it.
-export const plainCodes = (s: string) => s.replace(/\[l:(\d+)\|[^\]]*\]/g, "[l:$1]");
+// For the history: the plain code, as the text chat writes it, and no voice-only markers ([ask:use], [end]).
+export const plainCodes = (s: string) =>
+  s
+    .replace(/\[l:(\d+)\|[^\]]*\]/g, "[l:$1]")
+    .replace(/\s*\[(?:ask:\w+|end)\]/g, "")
+    .trim();
 // The follow-ups the model offers last, [f:a|b|c], as buttons.
 export const followUps = (s: string) =>
   (s.match(/\[f:([^\]]*)\]?\s*$/)?.[1] ?? "").split("|").map((p) => p.trim()).filter((p) => p && p.length <= 40).slice(0, 3);

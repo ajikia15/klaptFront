@@ -67,7 +67,7 @@ export default function AskScreen() {
   const navigate = useNavigate({ from: "/ask" });
   const ctx: ChatCtx | undefined = lid ? { type: "laptop", id: lid } : undefined;
   const about = useLaptop(lid ?? 0);
-  const { ready, msgs, busy, err, capped, ask, push, rate, stop, reset: clear } = useConversation({ fresh: !!lid && !q, asking: !!q });
+  const { ready, msgs, busy, err, capped, ask, push, rate, stop, reset: clear, ids: logIds } = useConversation({ fresh: !!lid && !q, asking: !!q });
   const [draft, setDraft] = useState("");
   const [votes, setVotes] = useState<Record<number, boolean>>({});
   const [orb, setOrb] = useState(300);
@@ -423,7 +423,7 @@ export default function AskScreen() {
       </div>
       {voice && (
         <Suspense fallback={null}>
-          <VoiceMode msgs={msgs} push={push} ctx={ctx} onClose={() => setVoice(false)} />
+          <VoiceMode msgs={msgs} push={push} ids={logIds} ctx={ctx} onClose={() => setVoice(false)} />
         </Suspense>
       )}
     </div>

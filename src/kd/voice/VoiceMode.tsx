@@ -2,16 +2,18 @@
 // Silero VAD (2 MB, hears when the shopper talks and stops). The clip goes to Groq Whisper (/api/voice/hear), the
 // words to /api/chat (voice: short spoken rules, Gemini at minimal thinking), each sentence to Groq Orpheus
 // (/api/voice/say) as soon as it's complete. Talking over Kaido stops it; an interruption that turns out empty gets
-// "say it again". Turns join the chat's history (push), so text and voice share one conversation.
+// "say it again". When Kaido asks what the laptop is for or the budget, the text chat's guided cards show as tap answers.
+// A minute of quiet, or a goodbye, pauses it: the mic closes until a tap. Turns join the chat's history (push), so text
+// and voice share one conversation.
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Mic, X } from "lucide-react";
 import type { MicVAD } from "@ricky0123/vad-web";
 import type { ChatCtx, Msg } from "@/components/chat/useConversation";
 import type { LaptopT } from "@/interfaces/laptopT";
 import Orb from "../Orb";
 import { AnalyserLevels, type LevelSource } from "../orb/audio";
-import { Rec } from "../AskCards";
-import { Circle } from "../ui";
+import { BudgetCard, Rec, UseTiles, type Brief } from "../AskCards";
+import { Circle, money } from "../ui";
 import { fit, followUps, plainCodes, sentences, speakable, wav } from "./speech";
 
 // Knobs. SILENCE is the biggest single wait in a turn (the library's default is 1400 ms); too short and people
@@ -21,30 +23,42 @@ const LISTEN = { positiveSpeechThreshold: 0.3, negativeSpeechThreshold: 0.25 };
 // While Kaido talks: its own voice leaking into the mic (no echo cancellation) must not count as the shopper.
 const OVER = { positiveSpeechThreshold: 0.6, negativeSpeechThreshold: 0.45 };
 const AGAIN = "Sorry, I didn't catch that. Could you say it again?";
+const IDLE = 60_000; // this long without the shopper speaking: pause and close the mic
+const MIC = "Kaido needs the microphone for voice. Allow it in the browser, or type instead.";
+const AUDIO = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const VAD = "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.31/dist/"; // ponytail: CDN; copy into /public before launch
 const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"; // must match vad-web's onnxruntime-web
 
-type Phase = "loading" | "listening" | "thinking" | "talking" | "error";
+type Phase = "loading" | "listening" | "thinking" | "talking" | "paused" | "error";
 type Timing = { stt: number; llm: number; tts: number; gen: number; total: number };
 
-const ids = (s: string) => [...new Set([...s.matchAll(/\[l:(\d+)[\]|]/g)].map((m) => Number(m[1])))];
+const cardIds = (s: string) => [...new Set([...s.matchAll(/\[l:(\d+)[\]|]/g)].map((m) => Number(m[1])))];
 
-type Props = { msgs: Msg[]; push: (user: string, reply: Omit<Msg, "role">) => void; ctx?: ChatCtx; onClose: () => void };
+type Props = {
+  msgs: Msg[];
+  push: (user: string, reply: Omit<Msg, "role">) => void;
+  ids: () => { cid: string; did?: string }; // the chat's log ids
+  ctx?: ChatCtx;
+  onClose: () => void;
+};
 
-export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
+export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [line, setLine] = useState("");
   const [cards, setCards] = useState<number[]>([]);
   const [pills, setPills] = useState<string[]>([]); // the model's follow-ups, to tap instead of speaking
+  const [guide, setGuide] = useState<"use" | "budget" | null>(null); // a guided card for Kaido's question
+  const [brief, setBrief] = useState<Brief>({}); // what the cards were tapped to, for "Why it fits you"
   const [mic, setMic] = useState<LevelSource | null>(null);
   const [out, setOut] = useState<LevelSource | null>(null);
   const [timings, setTimings] = useState<Timing[]>([]);
   const [orb] = useState(() => Math.round(Math.min(300, innerWidth * 0.72, innerHeight * 0.36)));
   const debug = import.meta.env.DEV || location.search.includes("timings");
   // Latest props for the engine, which is set up once.
-  const live = useRef({ msgs, push, ctx });
-  live.current = { msgs, push, ctx };
+  const live = useRef({ msgs, push, ids, ctx });
+  live.current = { msgs, push, ids, ctx };
   const ask = useRef<(text: string) => void>(() => {});
+  const wake = useRef(() => {});
   const audio = useRef<AudioContext | null>(null);
 
   useEffect(() => {
@@ -70,16 +84,36 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
     let ended = 0;
     let done = true; // the answer has fully arrived
     let cut = false; // the shopper just talked over Kaido
+    let carry = ""; // the shopper's words from a turn cut before Kaido said anything: they lead the next one
     let at = 0; // when the queued audio runs out, in AudioContext time
     let sources: AudioBufferSourceNode[] = [];
     let chain: Promise<unknown> = Promise.resolve(); // playback order
     let t = { end: 0, heard: 0, tok: 0 };
+    let idle: ReturnType<typeof setTimeout> | undefined;
 
     const go = (p: Phase) => {
       state = p;
       setPhase(p);
       if (p !== "listening") setPills([]);
       vad?.setOptions(p === "talking" ? OVER : LISTEN);
+      clearTimeout(idle);
+      if (p === "listening") idle = setTimeout(() => pause("Paused. Tap to keep talking."), IDLE);
+    };
+    // Stops listening and closes the mic (the browser's mic light goes off) until the shopper taps.
+    const pause = (why: string) => {
+      next();
+      carry = "";
+      setGuide(null);
+      setLine(why);
+      go("paused");
+      vad?.pause();
+    };
+    wake.current = async () => {
+      if (state !== "paused" || !vad) return;
+      setLine("");
+      await vad.start().catch(() => {}); // a mic refused this time throws here; checked below
+      if (vad.errored || !stream?.active) return fail(MIC);
+      go("listening");
     };
     const fail = (why: string) => {
       if (dead) return;
@@ -96,8 +130,10 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
     let answer = ""; // the whole answer, for its follow-ups
     const finish = () => {
       if (asked) live.current.push(asked, { content: plainCodes(said.join(" ")) });
-      setPills(followUps(answer));
       asked = "";
+      // The shopper said goodbye: Kaido has said its own, now it stops.
+      if (/\[end\]/.test(answer)) return pause("Bye for now. Tap when you want to talk again.");
+      setPills(followUps(answer));
       go("listening");
     };
     const over = (id: number) => id === turn && ++ended === said.length && done && finish();
@@ -127,7 +163,7 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
         over(id);
       };
     };
-    // Every piece is requested at once (they overlap) and played in order. A piece that fails is skipped.
+    // Every piece is requested at once (they overlap) and played in order.
     const say = (id: number, raw: string) => {
       for (const piece of fit(raw)) {
         const text = speakable(piece);
@@ -141,7 +177,13 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
         got.catch(() => {}); // handled below, in order
         chain = chain.then(() => got).then(
           ([b, ms]) => id === turn && play(id, n, b, ms),
-          () => over(id),
+          () => {
+            // The voice refused it (Groq's rate limit, the network): the answer shows as text instead, and counts as said.
+            if (id !== turn) return;
+            played = Math.max(played, n + 1);
+            setLine(said.slice(0, n + 1).map(speakable).join(" "));
+            over(id);
+          },
         );
       }
     };
@@ -149,6 +191,7 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
     const own = (text: string) => {
       const id = next();
       asked = answer = "";
+      setGuide(null);
       said = [];
       played = ended = 0;
       done = true;
@@ -161,23 +204,28 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
       at = 0;
       gain.gain.cancelScheduledValues(ac.currentTime);
       gain.gain.value = 1;
-      // What was actually heard stays in the history, marked; a reply cut before its first word leaves no trace.
+      // What was actually heard stays in the history, marked. Cut before its first word, the reply leaves no trace, but the
+      // shopper's words do: they go in front of what they say or tap next ("Gaming." then "Up to 2,000 ₾").
       if (asked && played) live.current.push(asked, { content: plainCodes(said.slice(0, played).join(" ")), stopped: true });
+      else if (asked) carry = asked;
       asked = "";
       cut = true;
       next();
       go("listening");
     };
 
-    const reply = async (text: string) => {
+    const reply = async (words: string) => {
       const id = turn;
+      const text = carry ? `${carry.replace(/[.!?]*$/, ".")} ${words}` : words;
+      carry = "";
       asked = text;
       said = [];
       played = ended = 0;
       done = false;
-      setLine(text);
+      setLine(words);
       setCards([]);
       setPills([]);
+      setGuide(null);
       answer = "";
       let acc = "",
         buf = "";
@@ -189,6 +237,7 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
             // The server takes at most 19 messages, user first: the last 18 of the history, then this.
             messages: [...live.current.msgs.slice(-18).map(({ role, content }) => ({ role, content })), { role: "user", content: text.slice(0, 500) }],
             context: live.current.ctx,
+            ...live.current.ids(), // logged like a text turn, flagged voice
             voice: true,
           }),
           signal: abort.signal,
@@ -203,8 +252,10 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
           const [whole, rest] = sentences((buf += value));
           buf = rest;
           whole.forEach((s) => say(id, s));
-          const c = ids(acc);
+          const c = cardIds(acc);
           if (c.length) setCards(c);
+          const g = acc.match(/\[ask:(use|budget)\]/)?.[1] as "use" | "budget" | undefined;
+          if (g) setGuide(g);
         }
         if (id !== turn) return;
         say(id, buf);
@@ -237,7 +288,7 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
 
     // Typed or tapped while in voice mode (a card's "Ask about this one").
     ask.current = (text) => {
-      if (state === "loading" || state === "error") return;
+      if (state === "loading" || state === "error" || state === "paused") return;
       if (state === "talking" || state === "thinking") interrupt();
       cut = false;
       next();
@@ -246,19 +297,21 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
       reply(text);
     };
 
-    const start = async () => {
-      if (dead || !vad) return;
-      try {
-        await vad.start();
-      } catch {
-        return fail("Kaido needs the microphone for voice. Allow it in the browser, or type instead.");
-      }
-      if (dead || !stream) return;
+    // The orb follows the mic; a resumed mic is a new stream.
+    const open = async () => {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO });
       const mi = ac.createAnalyser();
       mi.fftSize = 1024;
       mi.smoothingTimeConstant = 0.55;
       ac.createMediaStreamSource(stream).connect(mi);
       setMic(new AnalyserLevels(mi));
+      return stream;
+    };
+    const start = async () => {
+      if (dead || !vad) return;
+      await vad.start(); // a refused mic doesn't throw: it sets `errored`
+      if (dead) return;
+      if (vad.errored || !stream) return fail(MIC);
       go("listening");
       own(live.current.msgs.length ? "Go ahead, I'm listening." : "Hi! What kind of laptop are you looking for?");
     };
@@ -271,22 +324,27 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
           baseAssetPath: VAD,
           onnxWASMBasePath: ORT,
           startOnLoad: false,
-          getStream: async () =>
-            (stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })),
+          getStream: open,
+          resumeStream: open,
+          pauseStream: async (s: MediaStream) => s.getTracks().forEach((tr) => tr.stop()),
           redemptionMs: SILENCE,
           minSpeechMs: 250,
           preSpeechPadMs: 300,
           ...LISTEN,
           // First sound while Kaido talks: duck at once; real speech: stop; a cough: back to full.
           onSpeechStart: () => {
+            clearTimeout(idle);
             if (state === "talking") gain.gain.setTargetAtTime(0.25, ac.currentTime, 0.03);
           },
-          onVADMisfire: () => void gain.gain.setTargetAtTime(1, ac.currentTime, 0.05),
+          onVADMisfire: () => {
+            gain.gain.setTargetAtTime(1, ac.currentTime, 0.05);
+            if (state === "listening") go("listening"); // the quiet minute starts over
+          },
           onSpeechRealStart: () => {
             if (state === "talking" || state === "thinking") interrupt();
           },
           onSpeechEnd: (clip: Float32Array) => {
-            if (dead || state === "loading" || state === "error") return;
+            if (dead || state === "loading" || state === "error" || state === "paused") return;
             const id = next();
             t = { end: performance.now(), heard: 0, tok: 0 };
             go("thinking");
@@ -303,6 +361,7 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
 
     return () => {
       dead = true;
+      clearTimeout(idle);
       turn++;
       abort.abort();
       vad?.destroy();
@@ -318,6 +377,7 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
   }, [onClose]);
 
   const caption = phase === "loading" ? "Getting the voice ready" : phase === "listening" && !line ? "I'm listening" : line;
+  const busy = !!guide || cards.length > 0; // cards need the room: the orb gets smaller
 
   return (
     <div
@@ -334,7 +394,7 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
       </div>
       <div className="grid min-h-0 flex-1 place-items-center">
         <Orb
-          size={orb}
+          size={busy ? Math.round(orb * 0.5) : orb}
           label="Kaido AI"
           touch
           state={phase === "listening" ? "listening" : phase === "thinking" ? "thinking" : phase === "talking" ? "talking" : "idle"}
@@ -347,7 +407,32 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
       >
         {caption}
       </p>
-      {pills.length > 0 && (
+      {phase === "paused" && (
+        <button type="button" onClick={() => wake.current()} className="mb-2 inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-ink px-6 text-[16px] font-medium text-white transition active:scale-95">
+          <Mic size={19} strokeWidth={1.8} /> Tap to talk
+        </button>
+      )}
+      {guide && phase !== "paused" && (
+        <div className="w-full max-w-[440px] shrink-0 overflow-y-auto px-4 pb-1 motion-safe:animate-in motion-safe:fade-in-0">
+          {guide === "use" ? (
+            <UseTiles
+              onPick={(u) => {
+                setBrief((b) => ({ ...b, use: u.k }));
+                ask.current(u.label);
+              }}
+            />
+          ) : (
+            <BudgetCard
+              gaming={brief.use === "game" || brief.use === "media"}
+              onDone={(v) => {
+                setBrief((b) => ({ ...b, budget: v }));
+                ask.current(`Up to ${money(v)}`);
+              }}
+            />
+          )}
+        </div>
+      )}
+      {pills.length > 0 && !guide && (
         <div className="flex max-w-full shrink-0 justify-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] motion-safe:animate-in motion-safe:fade-in-0">
           {pills.map((p) => (
             <button key={p} type="button" onClick={() => ask.current(p)} className="h-10 shrink-0 rounded-full bg-white px-4 text-[14px] font-medium whitespace-nowrap transition active:scale-95">
@@ -359,12 +444,12 @@ export default function VoiceMode({ msgs, push, ctx, onClose }: Props) {
       {cards.length > 0 && (
         <div className="mt-3 flex w-full max-w-[720px] shrink-0 gap-2.5 overflow-x-auto px-4 [scrollbar-width:none]">
           {cards.map((id, k) => (
-            <Rec key={id} id={id} best={k === 0} brief={{}} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={(l: LaptopT) => ask.current(`Tell me more about the ${l.title}`)} />
+            <Rec key={id} id={id} best={k === 0} brief={brief} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={(l: LaptopT) => ask.current(`Tell me more about the ${l.title}`)} />
           ))}
         </div>
       )}
       {debug && (
-        <div className="absolute bottom-3 left-3 rounded-2xl bg-white/90 p-3 text-[12px] leading-relaxed text-[#55555a] tabular-nums">
+        <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-84px)] rounded-2xl bg-white/90 p-3 text-[12px] leading-relaxed text-[#55555a] tabular-nums">
           <div>Silero · Groq Whisper · Gemini · Groq Orpheus. Turn ends after {SILENCE} ms of quiet, then:</div>
           {timings.map((x, i) => (
             <div key={i} className={i ? "opacity-60" : "text-ink"}>

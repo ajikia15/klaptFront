@@ -5,6 +5,8 @@ import { fit, followUps, heard, plainCodes, sentences, speakable, wav } from "./
 assert.equal(speakable("The [l:3|Lenovo Legion 5] is 2,500 ₾. **Light** too.\n[f:Anything lighter?|Compare]"), "The Lenovo Legion 5 is 2,500 lari. Light too.");
 assert.equal(speakable("Or the [l:4], if you game. [Gaming|Study]"), "Or the, if you game."); // a bare code or a stray bracket is never read
 assert.equal(plainCodes("The [l:3|Lenovo Legion 5] fits."), "The [l:3] fits.");
+assert.equal(plainCodes("What will you use it for? [ask:use]"), "What will you use it for?");
+assert.equal(speakable("Take care, bye! [end]"), "Take care, bye!");
 assert.deepEqual(followUps("Fits you.\n[f:Anything lighter?| Compare |]"), ["Anything lighter?", "Compare"]);
 // Only finished sentences leave; decimals and an unfinished tail stay.
 assert.deepEqual(sentences("Sure. It weighs 2.5 kg! And the"), [["Sure.", "It weighs 2.5 kg!"], "And the"]);

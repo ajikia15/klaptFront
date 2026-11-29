@@ -71,4 +71,24 @@ assert.equal(JSON.parse((await one("SELECT messages FROM chat WHERE id = ?", cid
 const first = (await all("SELECT messages FROM chat")).map((r) => JSON.parse(r.messages)[0].content);
 assert.ok(first.every((c) => !c.includes("555")));
 
+// Spoken names: short, and still tell similar models apart (the real stock, 2026-11-29).
+const shop = [
+  [73, "Acer Nitro 5 (2022)", "Acer", "Nitro 5"], [74, "Acer Nitro 5 RTX 3070 Ti 2K", "Acer", "Nitro 5"],
+  [75, "Acer Nitro V 15 i7", "Acer", "Nitro V 15"], [79, "Acer Predator Helios Neo 16", "Acer", "Predator Helios Neo 16"],
+  [78, "Acer Predator Helios 16 RTX 4060", "Acer", "Predator Helios 16"], [82, "Asus ROG Zephyrus G14 (2022)", "Asus", "ROG Zephyrus G14"],
+  [83, "Gigabyte Aorus 5 RTX 3070", "Gigabyte", "Aorus 5"], [84, "Gigabyte Aorus 5 SE4 360Hz", "Gigabyte", "Aorus 5 SE4"],
+  [86, "Lenovo Legion 5 RTX 3050 Ti", "Lenovo", "Legion 5"], [87, "Lenovo Legion 5 Pro RTX 3070 Ti", "Lenovo", "Legion 5 Pro"],
+  [88, "Lenovo Legion Slim 5 16", "Lenovo", "Legion Slim 5 16"], [89, "Lenovo Legion Slim 5 14 OLED", "Lenovo", "Legion Slim 5 14"],
+  [94, "MSI GF63 Thin RTX 4050", "MSI", "GF63 Thin"], [95, "MSI Katana GF66", "MSI", "Katana GF66"], [96, "MSI Katana 15 RTX 4060", "MSI", "Katana 15"],
+  [98, "Lenovo ThinkPad E15 Gen 2", "Lenovo", "ThinkPad E15 Gen 2"], [100, "Lenovo ThinkPad X380 Yoga", "Lenovo", "ThinkPad X380 Yoga"],
+].map(([id, title, brand, model]) => ({ id, title, brand, model }) as Pick<LaptopT, "id" | "title" | "brand" | "model">);
+const said = C.spokenNames(shop);
+assert.deepEqual(
+  [73, 74, 75, 79, 78, 82, 83, 84, 86, 87, 88, 89, 94, 95, 96, 98, 100].map((id) => said.get(id)),
+  ["Acer Nitro 5 2022", "Acer Nitro 5 RTX 3070 Ti", "Acer Nitro V 15", "Acer Predator Helios Neo 16", "Acer Predator Helios 16", "Asus ROG Zephyrus G14",
+    "Gigabyte Aorus 5", "Gigabyte Aorus 5 SE4", "Lenovo Legion 5", "Lenovo Legion 5 Pro", "Lenovo Legion Slim 5 16", "Lenovo Legion Slim 5 14",
+    "MSI GF63", "MSI Katana GF66", "MSI Katana 15", "Lenovo ThinkPad E15", "Lenovo ThinkPad X380"],
+);
+assert.equal(new Set(said.values()).size, shop.length); // every name tells its laptop apart
+
 console.log("chat.check ok");
