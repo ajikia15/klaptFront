@@ -2,7 +2,7 @@
 // Empty SHOP fields render as a visible "to fill" note on the info pages and hide the buttons that need them.
 export const SHOP = {
   name: "Kaido",
-  whatsapp: "", // digits with country code, e.g. "995555123456"
+  whatsapp: "995598857374", // digits with country code
   address: "",
   hours: "",
 };

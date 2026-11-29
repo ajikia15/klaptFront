@@ -19,7 +19,7 @@ add column isCertified which is false by default
 - Backend multiple language support
 - site statistics
 - view count
-- autotagging (rtx? gaming. price <2.5k? budget.)
+- autotagging (rtx? gaming. price <2.5k? budget.). Tags are internal: hidden from shoppers, used for categories, search and the AI chat. Needs more design: which rules, whether the admin can override a tag, and when tags get recomputed (on save, or when prices change).
 
 ## Improvements
 
@@ -31,7 +31,7 @@ add column isCertified which is false by default
 
 ## Backend
 
-- [ ] Move away from sqlite
+- [x] Move away from sqlite (Turso, locally too)
 - move to postgress
 - many to many fix
 
