@@ -36,4 +36,5 @@ export type LaptopT = {
   userId: number;
   condition: "new" | "like-new" | "used" | "damaged";
   isCertified: boolean;
+  testResults?: string; // what we found when we tested it, one finding per line
 };

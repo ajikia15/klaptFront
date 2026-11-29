@@ -1,10 +1,10 @@
 # DG Peaks Laptop Marketplace
 
-A full-stack laptop marketplace application currently in development for a private business. It is a single TanStack Start app (server-rendered React + server functions + SQLite), featuring complex search functionality, Google sign-in, and a comprehensive admin system.
+A full-stack laptop marketplace application currently in development for a private business. It is a single TanStack Start app (server-rendered React + server functions + Turso), featuring complex search functionality, Google sign-in, and a comprehensive admin system.
 
 ## Running locally
 
-Requires Node 22.13+ (uses the built-in `node:sqlite`).
+Requires Node 22.13+. The database is Turso, locally too: put its URL and token in `.env`.
 
 ```bash
 npm install
@@ -21,8 +21,7 @@ The build is one Node server (pages, server functions and `/api/auth/*` routes).
 
 - Build command: `npm install && npm run build`
 - Start command: `npm start` (listens on `PORT`)
-- Environment: `SESSION_SECRET` (required in production), `DB_PATH`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `ADMIN_EMAILS`, `VITE_IMGBB_API_KEY` (needed at build time). See `.env.example`.
-- Attach a persistent disk and point `DB_PATH` at a file on it (e.g. `/var/data/db.sqlite`), otherwise the database is lost on every deploy.
+- Environment: `SESSION_SECRET` (required in production), `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `ADMIN_EMAILS`, `VITE_IMGBB_API_KEY` (needed at build time). See `.env.example`.
 
 ## Technical Architecture
 
@@ -68,4 +67,4 @@ Comprehensive admin dashboard including:
 - Tailwind CSS + Radix UI
 - Vite build system
 - i18next for internationalization (language kept in a `lng` cookie so SSR and the client agree)
-- SQLite via `node:sqlite`, signed-cookie sessions, Google OAuth
+- Turso (libsql), signed-cookie sessions, Google OAuth

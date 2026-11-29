@@ -6,7 +6,6 @@ import { laptopQ } from "./data";
 import type { LaptopT } from "@/interfaces/laptopT";
 import { Circle, HeartToggle, Screen, money } from "./ui";
 import { CHECKS, CONDITIONS, waLink } from "./content";
-import { Todo } from "./InfoScreens";
 
 // Laptop page, design board round 4 A (locked 2026-11-29, https://claude.ai/artifact/A2nD54t2nLEG5AegWErLaA):
 // a plain grey photo stage, a white drawer over it, spec cards in the orb's colours, a quiet bar at the bottom.
@@ -80,6 +79,7 @@ export default function ProductScreen() {
   const cond = CONDITIONS.find((c) => c.key === l.condition);
   const isNew = l.condition === "new";
   const condName = cond?.t ?? l.condition;
+  const found = (l.testResults ?? "").split("\n").map((t) => t.trim()).filter(Boolean);
   const know = l.graphicsType === "Dedicated" ? [`The ${l.gpuModel} is hungry on the battery, so plan to game plugged in.`] : [];
   const goodFor = (l.tag ?? []).map((t) => GOOD_FOR[t]).filter(Boolean);
   const wa = waLink(`Hi, I'm interested in the ${l.title} (listing ${l.id})`);
@@ -137,22 +137,24 @@ export default function ProductScreen() {
           </button>
           {condOpen && (
             <div className="px-4 pb-4 text-[15px] leading-snug">
-              {isNew ? (
-                <p>You look it over yourself before you pay.</p>
-              ) : (
-                <>
-                  <p>Here is what we found when we checked it.</p>
-                  <p className="mt-1.5 text-sm">
-                    <Todo>this laptop's own test results</Todo>
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {CHECKS.map((c) => (
-                      <span key={c.t} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[13.5px]">
-                        <Check size={14} strokeWidth={2.6} className="text-ok" /> {c.t} checked
-                      </span>
-                    ))}
-                  </div>
-                </>
+              <p>{isNew ? "You look it over yourself before you pay." : "Here is what we found when we checked it."}</p>
+              {found.length > 0 && (
+                <ul className="mt-2 grid gap-1.5">
+                  {found.map((f) => (
+                    <li key={f} className="flex gap-2">
+                      <Check size={16} strokeWidth={2.6} className="mt-0.5 shrink-0 text-ok" /> {f}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!isNew && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {CHECKS.map((c) => (
+                    <span key={c.t} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[13.5px]">
+                      <Check size={14} strokeWidth={2.6} className="text-ok" /> {c.t} checked
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
           )}

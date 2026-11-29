@@ -77,6 +77,7 @@ const laptop = z.object({
   condition: z.enum(["new", "like-new", "used", "damaged"]),
   stockStatus: z.enum(["reserved", "sold", "in stock"]).default("in stock"),
   isCertified: z.boolean().optional(),
+  testResults: z.string().default(""),
 });
 const id = z.object({ id: z.coerce.number().int().positive() });
 

@@ -128,6 +128,7 @@ export default function ListingForm({ laptop }: { laptop?: LaptopT }) {
       tag: laptop?.tag ?? ([] as string[]),
       condition: str(laptop?.condition),
       stockStatus: str(laptop?.stockStatus ?? "in stock"),
+      testResults: str(laptop?.testResults),
     },
     onSubmit: async ({ value }) => {
       try {
@@ -463,6 +464,29 @@ export default function ListingForm({ laptop }: { laptop?: LaptopT }) {
                   )}
                 </form.Field>
               </div>
+
+              {/* Test results: one finding per line, shown on the laptop page */}
+              <form.Field name="testResults">
+                {(field) => (
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor="testResults"
+                      className="mb-1 block text-sm font-medium text-neutral-200"
+                    >
+                      Test results ({t("optional")}), one per line
+                    </label>
+                    <textarea
+                      id="testResults"
+                      rows={4}
+                      placeholder={"Battery at 95%\nSSD health 100%\nEvery key works"}
+                      className="w-full rounded-md border border-neutral-600 bg-neutral-700 px-4 py-3 text-white"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      disabled={formStatus === "submitting"}
+                    />
+                  </div>
+                )}
+              </form.Field>
 
               {/* Year (required) */}
               <form.Field
