@@ -6,13 +6,14 @@
 // A minute of quiet, or a goodbye, pauses it: the mic closes until a tap. Turns join the chat's history (push), so text
 // and voice share one conversation.
 import { useEffect, useRef, useState } from "react";
-import { Mic, X } from "lucide-react";
+import { Columns2, Mic, X } from "lucide-react";
 import type { MicVAD } from "@ricky0123/vad-web";
 import type { ChatCtx, Msg } from "@/components/chat/useConversation";
 import type { LaptopT } from "@/interfaces/laptopT";
 import Orb from "../Orb";
 import { AnalyserLevels, type LevelSource } from "../orb/audio";
-import { BudgetCard, Rec, UseTiles, type Brief } from "../AskCards";
+import { BudgetCard, Compare, Rec, UseTiles, type Brief } from "../AskCards";
+import { CHOICES, ChoiceCard, askOf, isCard } from "../Choices";
 import { Circle, money } from "../ui";
 import { fit, followUps, plainCodes, sentences, speakable, wav } from "./speech";
 
@@ -47,8 +48,12 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
   const [line, setLine] = useState("");
   const [cards, setCards] = useState<number[]>([]);
   const [pills, setPills] = useState<string[]>([]); // the model's follow-ups, to tap instead of speaking
-  const [guide, setGuide] = useState<"use" | "budget" | null>(null); // a guided card for Kaido's question
+  const [guide, setGuide] = useState<string | null>(null); // a guided card for Kaido's question: use, budget or a CHOICES set
   const [brief, setBrief] = useState<Brief>({}); // what the cards were tapped to, for "Why it fits you"
+  const [compare, setCompare] = useState<[number, number] | null>(null); // the two laptops side by side
+  const [top, setTop] = useState<number | null>(null); // the card on top of the stack (default: the last one named)
+  const [dx, setDx] = useState(0); // the top card following a finger
+  const dragX = useRef<number | null>(null);
   const [mic, setMic] = useState<LevelSource | null>(null);
   const [out, setOut] = useState<LevelSource | null>(null);
   const [timings, setTimings] = useState<Timing[]>([]);
@@ -57,11 +62,41 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
   // Latest props for the engine, which is set up once.
   const live = useRef({ msgs, push, ids, ctx });
   live.current = { msgs, push, ids, ctx };
-  const ask = useRef<(text: string) => void>(() => {});
+  const ask = useRef<(text: string, keep?: boolean) => void>(() => {});
+  // ?demo=N (dev): one scripted moment of a turn, no mic, Groq or Gemini; for screenshots and design rounds.
+  const demo = useRef(import.meta.env.DEV ? new URLSearchParams(location.search).get("demo") : null).current;
   const wake = useRef(() => {});
   const audio = useRef<AudioContext | null>(null);
 
   useEffect(() => {
+    if (demo === null) return;
+    const show = (s: (typeof DEMO)[number]) => {
+      setPhase(s.phase);
+      setLine(s.line);
+      setCards(s.cards ?? []);
+      setPills(s.pills ?? []);
+      setGuide(s.guide ?? null);
+      setCompare(s.compare ?? null);
+      setBrief(s.brief ?? {});
+      setTop(null);
+    };
+    show(DEMO[Number(demo)] ?? DEMO[0]);
+    let t: ReturnType<typeof setTimeout>;
+    ask.current = (text, keep) => {
+      clearTimeout(t);
+      setLine(text);
+      setPhase("thinking");
+      setPills([]);
+      setGuide(null);
+      if (!keep) setCards([]);
+      if (text === COMPARE) t = setTimeout(() => show(DEMO[5]), 1200);
+    };
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (demo !== null) return;
     const ac = (audio.current = new AudioContext());
     const gain = ac.createGain();
     const an = ac.createAnalyser();
@@ -214,7 +249,8 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       go("listening");
     };
 
-    const reply = async (words: string) => {
+    // keep: the cards on screen stay (a Compare turn talks about the two already shown).
+    const reply = async (words: string, keep = false) => {
       const id = turn;
       const text = carry ? `${carry.replace(/[.!?]*$/, ".")} ${words}` : words;
       carry = "";
@@ -223,7 +259,11 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       played = ended = 0;
       done = false;
       setLine(words);
-      setCards([]);
+      if (!keep) {
+        setCards([]);
+        setCompare(null);
+        setTop(null);
+      }
       setPills([]);
       setGuide(null);
       answer = "";
@@ -254,8 +294,8 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
           whole.forEach((s) => say(id, s));
           const c = cardIds(acc);
           if (c.length) setCards(c);
-          const g = acc.match(/\[ask:(use|budget)\]/)?.[1] as "use" | "budget" | undefined;
-          if (g) setGuide(g);
+          const g = askOf(acc);
+          if (isCard(g)) setGuide(g);
         }
         if (id !== turn) return;
         say(id, buf);
@@ -287,14 +327,14 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
     };
 
     // Typed or tapped while in voice mode (a card's "Ask about this one").
-    ask.current = (text) => {
+    ask.current = (text, keep) => {
       if (state === "loading" || state === "error" || state === "paused") return;
       if (state === "talking" || state === "thinking") interrupt();
       cut = false;
       next();
       t = { end: performance.now(), heard: performance.now(), tok: 0 };
       go("thinking");
-      reply(text);
+      reply(text, keep);
     };
 
     // The orb follows the mic; a resumed mic is a new stream.
@@ -368,6 +408,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       stream?.getTracks().forEach((tr) => tr.stop());
       ac.close();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once; `demo` never changes
   }, []);
 
   useEffect(() => {
@@ -377,7 +418,24 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
   }, [onClose]);
 
   const caption = phase === "loading" ? "Getting the voice ready" : phase === "listening" && !line ? "I'm listening" : line;
-  const busy = !!guide || cards.length > 0; // cards need the room: the orb gets smaller
+  const busy = !!guide || cards.length > 0 || !!compare; // cards on screen: the orb steps back
+  const front = top ?? cards[cards.length - 1];
+  const other = cards.find((c) => c !== front);
+  const canSwipe = cards.length > 1 && !compare;
+  const release = () => {
+    if (dragX.current === null) return;
+    if (Math.abs(dx) > 60 && other) setTop(other);
+    dragX.current = null;
+    setDx(0);
+  };
+  const toggleCompare = () => {
+    if (compare) return setCompare(null);
+    setCompare([cards[0], cards[1]]);
+    ask.current(COMPARE, true); // Kaido says where each one wins while the comparison shows
+  };
+  const row = phase === "paused" || (!guide && (cards.length > 1 || pills.length > 0));
+  // The cards' own left offsets line them up with chat bubbles; here they fill the slot.
+  const slot = "[&>div]:ml-0 [&>div.pl-2]:pl-0";
 
   return (
     <div
@@ -387,68 +445,119 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       onPointerDown={() => audio.current?.resume()} // Safari starts audio only from a tap
       className="fixed inset-0 z-50 flex flex-col items-center overflow-hidden bg-canvas pb-[max(16px,env(safe-area-inset-bottom))]"
     >
-      <div className="flex w-full max-w-[640px] justify-end px-3.5 pt-3.5">
+      <div className="flex w-full max-w-[640px] shrink-0 justify-end px-3.5 pt-3.5">
         <Circle label="Close voice mode" onClick={onClose}>
           <X size={22} strokeWidth={1.7} />
         </Circle>
       </div>
-      <div className="grid min-h-0 flex-1 place-items-center">
-        <Orb
-          size={busy ? Math.round(orb * 0.5) : orb}
-          label="Kaido AI"
-          touch
-          state={phase === "listening" ? "listening" : phase === "thinking" ? "thinking" : phase === "talking" ? "talking" : "idle"}
-          voice={phase === "listening" ? mic : phase === "talking" ? out : null}
-        />
+
+      {/* Orb, caption and the card slot sit low, close to the buttons; a tall card pushes the orb up, then scrolls. */}
+      <div className={`flex min-h-0 w-full max-w-[440px] flex-1 flex-col items-center ${busy ? "justify-end" : "justify-center"}`}>
+        <div className="shrink-0">
+          <Orb
+            size={busy ? 104 : orb}
+            label="Kaido AI"
+            touch
+            state={phase === "listening" ? "listening" : phase === "thinking" ? "thinking" : phase === "talking" ? "talking" : "idle"}
+            voice={phase === "listening" ? mic : phase === "talking" ? out : null}
+          />
+        </div>
+        <p
+          aria-live="polite"
+          className={`mt-4 min-h-[2.7em] max-w-[360px] shrink-0 px-5 text-center leading-snug ${busy ? "text-[17px]" : "text-[19px]"} ${phase === "talking" ? "text-ink" : phase === "error" ? "text-red-600" : "text-[#6b6b70]"}`}
+        >
+          {caption}
+        </p>
+
+        {busy && phase !== "paused" && (
+          <div className="mt-6 min-h-0 w-full shrink overflow-y-auto px-4 [scrollbar-width:none]">
+            {compare ? (
+              <div className={`motion-safe:animate-in motion-safe:fade-in-0 ${slot}`}>
+                <Compare ids={compare} />
+              </div>
+            ) : guide ? (
+              <div className={`motion-safe:animate-in motion-safe:fade-in-0 ${slot}`}>
+                {CHOICES[guide] ? (
+                  <ChoiceCard
+                    key={guide}
+                    set={CHOICES[guide]}
+                    onPick={(say, set) => {
+                      setBrief((b) => ({ ...b, ...set }));
+                      ask.current(say);
+                    }}
+                  />
+                ) : guide === "use" ? (
+                  <UseTiles
+                    onPick={(u) => {
+                      setBrief((b) => ({ ...b, use: u.k }));
+                      ask.current(u.label);
+                    }}
+                  />
+                ) : (
+                  <BudgetCard
+                    gaming={!!brief.games || brief.use === "game" || brief.use === "media"}
+                    onDone={(v) => {
+                      setBrief((b) => ({ ...b, budget: v }));
+                      ask.current(`Up to ${money(v)}`);
+                    }}
+                  />
+                )}
+              </div>
+            ) : (
+              // The stack: the laptop being talked about on top, the other peeking behind; swipe either way to switch.
+              <div
+                className={`grid pt-[18px] select-none ${canSwipe ? "touch-pan-y" : ""}`}
+                onPointerDown={(e) => canSwipe && (dragX.current = e.clientX)}
+                onPointerMove={(e) => dragX.current !== null && setDx(e.clientX - dragX.current)}
+                onPointerUp={release}
+                onPointerLeave={release}
+                onPointerCancel={release}
+              >
+                {cards.map((id, k) => {
+                  const on = id === front;
+                  return (
+                    <div
+                      key={id}
+                      // Behind: only the card's white edge shows, its contents fade out.
+                      className={`origin-top [grid-area:1/1] [&>div>div>*]:transition-opacity [&>div>div>*]:duration-300 ${on ? "" : "[&>div>div>*]:opacity-0"} ${dx && on ? "" : "transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)]"}`}
+                      style={{ transform: on ? `translateX(${dx}px)` : "translateY(-18px) scale(.94)", zIndex: on ? 2 : 1 }}
+                    >
+                      <div className={`rounded-[30px] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-6 motion-safe:duration-500 ${on ? "shadow-[0_12px_34px_rgba(0,0,0,.08)]" : ""}`}>
+                        <Rec full id={id} best={k === 0} brief={brief} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={(l: LaptopT) => ask.current(`Tell me more about the ${l.title}`)} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-      <p
-        aria-live="polite"
-        className={`min-h-[4.5em] max-w-[360px] shrink-0 px-5 text-center text-[19px] leading-snug ${phase === "talking" ? "text-ink" : phase === "error" ? "text-red-600" : "text-[#6b6b70]"}`}
-      >
-        {caption}
-      </p>
-      {phase === "paused" && (
-        <button type="button" onClick={() => wake.current()} className="mb-2 inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-ink px-6 text-[16px] font-medium text-white transition active:scale-95">
-          <Mic size={19} strokeWidth={1.8} /> Tap to talk
-        </button>
-      )}
-      {guide && phase !== "paused" && (
-        <div className="w-full max-w-[440px] shrink-0 overflow-y-auto px-4 pb-1 motion-safe:animate-in motion-safe:fade-in-0">
-          {guide === "use" ? (
-            <UseTiles
-              onPick={(u) => {
-                setBrief((b) => ({ ...b, use: u.k }));
-                ask.current(u.label);
-              }}
-            />
+
+      {row && (
+        <div className="mt-6 flex w-full max-w-[440px] shrink-0 gap-2 overflow-x-auto px-4 [scrollbar-width:none] motion-safe:animate-in motion-safe:fade-in-0 [&>*]:shrink-0">
+          {phase === "paused" ? (
+            <button type="button" onClick={() => wake.current()} className="mx-auto inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-[16px] font-medium text-white transition active:scale-95">
+              <Mic size={19} strokeWidth={1.8} /> Tap to talk
+            </button>
           ) : (
-            <BudgetCard
-              gaming={brief.use === "game" || brief.use === "media"}
-              onDone={(v) => {
-                setBrief((b) => ({ ...b, budget: v }));
-                ask.current(`Up to ${money(v)}`);
-              }}
-            />
+            <>
+              {cards.length > 1 && (
+                <button type="button" onClick={toggleCompare} aria-pressed={!!compare} className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[15px] font-medium transition active:scale-95">
+                  <Columns2 size={17} strokeWidth={1.8} /> {compare ? "Back to the cards" : "Compare"}
+                </button>
+              )}
+              {pills.map((p) => (
+                <button key={p} type="button" onClick={() => ask.current(p, true)} className="h-11 rounded-full bg-white px-4 text-[15px] font-medium whitespace-nowrap transition active:scale-95">
+                  {p}
+                </button>
+              ))}
+            </>
           )}
         </div>
       )}
-      {pills.length > 0 && !guide && (
-        <div className="flex max-w-full shrink-0 justify-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] motion-safe:animate-in motion-safe:fade-in-0">
-          {pills.map((p) => (
-            <button key={p} type="button" onClick={() => ask.current(p)} className="h-10 shrink-0 rounded-full bg-white px-4 text-[14px] font-medium whitespace-nowrap transition active:scale-95">
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
-      {cards.length > 0 && (
-        <div className="mt-3 flex w-full max-w-[720px] shrink-0 gap-2.5 overflow-x-auto px-4 [scrollbar-width:none]">
-          {cards.map((id, k) => (
-            <Rec key={id} id={id} best={k === 0} brief={brief} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={(l: LaptopT) => ask.current(`Tell me more about the ${l.title}`)} />
-          ))}
-        </div>
-      )}
-      {debug && (
+
+      {debug && demo === null && (
         <div className="pointer-events-none absolute top-3 left-3 max-w-[calc(100%-84px)] rounded-2xl bg-white/90 p-3 text-[12px] leading-relaxed text-[#55555a] tabular-nums">
           <div>Silero · Groq Whisper · Gemini · Groq Orpheus. Turn ends after {SILENCE} ms of quiet, then:</div>
           {timings.map((x, i) => (
@@ -461,3 +570,33 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
     </div>
   );
 }
+
+const COMPARE = "Compare these two";
+
+// ?demo=N: the moments of one voice turn, with the real stock (73 Acer Nitro 5, 94 MSI GF63). ponytail: dev-only
+// stand-in for a recorded session; the lines are what Kaido would say, not model output.
+const DEMO: { phase: Phase; line: string; cards?: number[]; pills?: string[]; guide?: string; compare?: [number, number]; brief?: Brief }[] = [
+  { phase: "listening", line: "" },
+  { phase: "thinking", line: "I want a gaming laptop, around two thousand lari." },
+  { phase: "talking", line: "Two good fits. The Acer Nitro 5 2022 is 1,900 lari, with an RTX 3050 Ti.", cards: [73] },
+  { phase: "talking", line: "The MSI GF63 is 2,200, a bit over your budget, but much lighter to carry.", cards: [73, 94] },
+  { phase: "listening", line: "Do you mostly play at a desk, or carry it around?", cards: [73, 94], pills: ["At a desk", "I carry it around"] },
+  { phase: "talking", line: "Side by side: the Nitro 5 costs 300 lari less, the GF63 has newer graphics and weighs less.", cards: [73, 94], compare: [73, 94] },
+  { phase: "listening", line: "Happy to help. What will you mostly use it for?", guide: "use" },
+  { phase: "listening", line: "Gaming it is. How much are you comfortable spending?", guide: "budget" },
+  // 8 to 17: the consultation cards (specs/generated/consult-branches.md), one per branch.
+  { phase: "listening", line: "Gaming, nice. Which games will you play?", guide: "games" },
+  { phase: "listening", line: "What kind of work will it be for?", guide: "work" },
+  { phase: "listening", line: "What will you study?", guide: "school" },
+  { phase: "listening", line: "Will you carry it around, or does it stay on a desk?", guide: "carry" },
+  { phase: "listening", line: "Happy to help. Who is it for?", guide: "who" },
+  { phase: "listening", line: "What will you be making?", guide: "creative" },
+  { phase: "listening", line: "What bothers you most about your laptop now?", guide: "now" },
+  { phase: "listening", line: "Are you comfortable with like-new or used if it costs less?", guide: "condition" },
+  { phase: "listening", line: "Anything special about the screen?", guide: "screen" },
+  { phase: "listening", line: "Big new games usually need a bit more. A little higher, or the best at your budget?", guide: "stretch" },
+  // 18 to 20: the screen, in three cards: size as real laptops (S3, locked 2026-11-30), smoothness for gamers, picture.
+  { phase: "listening", line: "What screen size feels right?", guide: "size" },
+  { phase: "listening", line: "How smooth should the screen be?", guide: "refresh" },
+  { phase: "listening", line: "Anything special about the picture?", guide: "picture" },
+];

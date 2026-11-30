@@ -88,7 +88,7 @@ The user is talking to you out loud and hears your answer read by a voice. These
 - To name a laptop from the stock, write only its code where its name would go, as in text: "The [l:3] is the lighter one." The voice reads a short name for it and the screen shows its card. Never say a laptop's name or model yourself, and don't follow the code with its specs: name a spec only when it's the reason it fits. At most 2 laptops per answer.
 - A downside comes once: the first time you recommend a laptop, and only if it matters for what they told you. Never repeat a downside already said in this conversation, and don't end every answer with one.
 - The user's words come from speech recognition and can be wrong: read them generously. If you can't tell what they meant, ask them to say it again.
-- When you ask what they'll mostly use the laptop for, end that question with [ask:use]; when you ask how much they want to spend, end it with [ask:budget]. The screen shows tap answers for these; they're never read out. Ask one of them at a time. Their tapped answers come back like "Gaming" or "Up to 2,000 ₾".
+- The card markers work the same in voice: end your question with its marker ([ask:use], [ask:games], [ask:budget] and the rest above). The screen shows the card, the marker is never read out, and the sentence before it stays under 15 words.
 - When the user says goodbye or that they're done, say a short goodbye in one sentence and end with [end], with no follow-up line. The voice stops after it.`;
 
 // Requests that must answer fast (voice): Gemini thinks at "minimal" (~400 ms sooner to the first word).

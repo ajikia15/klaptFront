@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { fits, gbOf, kgOf, short, tierOf, type Brief, type Use } from "./brief";
+export { tierOf, type Brief, type Use };
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Check, Equal, Gamepad2, Gauge, Info, Laptop, MessageCircle, Minus, Rocket, Sparkles } from "lucide-react";
@@ -13,7 +15,7 @@ import { laptopQ } from "./data";
 export const useLaptop = (id: number) => useQuery({ ...laptopQ(id), enabled: id > 0 }).data as LaptopT | undefined;
 
 // Pictures: 3dicons by Vijay Verma, CC0 (https://3dicons.co), colour "dynamic" finish, in public/3d.
-export type Use = "game" | "school" | "work" | "media" | "any";
+
 export const USES: { k: Use; label: string; img: string; say: string }[] = [
   { k: "game", label: "Gaming", img: "/3d/gaming.webp", say: "Games first, so graphics matter most." },
   { k: "school", label: "School and uni", img: "/3d/school.webp", say: "Coursework and notes, so weight and price matter." },
@@ -164,38 +166,14 @@ export function BudgetCard({ gaming, onDone }: { gaming: boolean; onDone: (v: nu
 }
 
 // What the shopper told the guided questions, read back from the conversation.
-export type Brief = { use?: Use; budget?: number };
-const kgOf = (l: LaptopT) => parseFloat(l.weight ?? "") || 0;
-const gbOf = (s: string) => (parseFloat(s) || 0) * (/TB/i.test(s) ? 1000 : 1);
-export const tierOf = (l: LaptopT) => (/40[89]0/.test(l.gpuModel) ? 3 : /40[67]0|30[78]0/.test(l.gpuModel) ? 2 : /4050|30[56]0/.test(l.gpuModel) ? 1 : 0);
-const short = (l: LaptopT) => l.title.replace(/ \(\d{4}\)$/, "");
-
-// P3 "Why it fits you": up to three checks tied to the shopper's answers, plus one honest note. Only listing data.
-function fits(l: LaptopT, b: Brief, other?: LaptopT) {
-  const kg = kgOf(l),
-    size = l.screenSize.replace(/"/g, "");
-  const c: string[] = [],
-    note: string[] = [];
-  if (b.use === "game") c.push(`Gaming: ${l.gpuModel} graphics`);
-  else if (b.use === "media") c.push(`${l.gpuModel} graphics for editing`);
-  else if (b.use === "work") c.push(`${l.processorModel} and ${l.ram} RAM`);
-  else if (b.use === "school" && kg && kg <= 2) c.push(`${kg} kg, easy to carry`);
-  else c.push(`${l.gpuModel}, ${l.ram} RAM`);
-  if (b.budget) (l.price <= b.budget ? c : note).push(`${money(l.price)} is ${l.price <= b.budget ? "inside" : "above"} your ${money(b.budget)}`);
-  if (kg && kg <= 1.9 && !c[0].includes("carry")) c.push(`Light for a ${size}-inch at ${kg} kg`);
-  else if (kg >= 2.4) note.push(`Heavier at ${kg} kg, a desk-first laptop`);
-  if (gbOf(l.storageCapacity) <= 512 && (b.use === "game" || b.use === "media")) note.push(`${l.storageCapacity} fills up after a few big ${b.use === "game" ? "games" : "projects"}`);
-  if (other && l.price > other.price) note.push(`${money(l.price - other.price)} more than the ${short(other)}`);
-  return { checks: c.slice(0, 3), note: note[0] };
-}
-
-export function Rec({ id, best, brief, other, onAsk }: { id: number; best: boolean; brief: Brief; other?: number; onAsk: (l: LaptopT) => void }) {
+// `full`: as wide as its slot (voice mode's card stack) instead of a fixed card in a row.
+export function Rec({ id, best, brief, other, onAsk, full = false }: { id: number; best: boolean; brief: Brief; other?: number; onAsk: (l: LaptopT) => void; full?: boolean }) {
   const l = useLaptop(id),
     o = useLaptop(other ?? 0);
   if (!l) return <div className="h-[300px] w-[330px] shrink-0 animate-pulse rounded-[30px] bg-white" />;
   const f = fits(l, brief, o);
   return (
-    <div className="flex w-[min(330px,84vw)] shrink-0 flex-col gap-3 rounded-[30px] bg-white p-3.5">
+    <div className={`flex shrink-0 flex-col gap-3 rounded-[30px] bg-white p-3.5 ${full ? "w-full" : "w-[min(330px,84vw)]"}`}>
       <div className="flex gap-3">
         <div className="grid h-[112px] w-24 shrink-0 place-items-center rounded-[22px] bg-[#f1f1f2]">
           {l.images[0] ? <img src={l.images[0]} alt="" className="w-[84px] object-contain" /> : <Laptop size={34} strokeWidth={1.5} className="text-mute" />}
@@ -241,11 +219,15 @@ export function Rec({ id, best, brief, other, onAsk }: { id: number; best: boole
 const SPECS: { win: (a: LaptopT, b: LaptopT) => number; say: (x: LaptopT, y: LaptopT) => string; same: (x: LaptopT) => string }[] = [
   { win: (a, b) => b.price - a.price, say: (x, y) => `${money(Math.abs(x.price - y.price))} cheaper`, same: () => "price" },
   { win: (a, b) => kgOf(b) - kgOf(a), say: (x, y) => `${Math.abs(kgOf(x) - kgOf(y)).toFixed(2)} kg lighter`, same: () => "weight" },
-  { win: (a, b) => tierOf(a) - tierOf(b), say: (x) => `${x.gpuModel} graphics`, same: (x) => `graphics (${x.gpuModel})` },
+  // Same tier (an RTX 4050 and a 3050 Ti): the newer generation wins, so two different chips are never called the same.
+  { win: (a, b) => tierOf(a) - tierOf(b) || gpuNo(a) - gpuNo(b), say: (x) => `${x.gpuModel} graphics`, same: (x) => `graphics (${x.gpuModel})` },
   { win: (a, b) => gbOf(a.ram) - gbOf(b.ram), say: (x) => `${x.ram} RAM`, same: (x) => `RAM (${x.ram})` },
   { win: (a, b) => gbOf(a.storageCapacity) - gbOf(b.storageCapacity), say: (x) => `${x.storageCapacity} storage`, same: (x) => `storage (${x.storageCapacity})` },
   { win: (a, b) => parseInt(a.refreshRate) - parseInt(b.refreshRate), say: (x) => `${x.refreshRate} screen`, same: (x) => `refresh (${x.refreshRate})` },
 ];
+
+const gpuNo = (l: LaptopT) => Number(l.gpuModel.match(/\d{4}/)?.[0] ?? 0);
+const points = (n: number) => `${n} point${n === 1 ? "" : "s"}`;
 
 export function Compare({ ids }: { ids: [number, number] }) {
   const a = useLaptop(ids[0]),
@@ -261,7 +243,7 @@ export function Compare({ ids }: { ids: [number, number] }) {
     else wb.push(s.say(b, a));
   }
   const [A, B, nA, nB] = wa.length >= wb.length ? [a, b, wa.length, wb.length] : [b, a, wb.length, wa.length];
-  const verdict = nB ? `The ${short(A)} wins on ${nA} points, the ${short(B)} on ${nB}. Pick by what matters most to you.` : `The ${short(A)} comes out ahead on every point that differs.`;
+  const verdict = nB ? `The ${short(A)} wins on ${points(nA)}, the ${short(B)} on ${points(nB)}. Pick by what matters most to you.` : `The ${short(A)} comes out ahead on every point that differs.`;
   const col = (w: string[], x: LaptopT) => (
     <ul className="grid content-start gap-2 rounded-[20px] bg-chip p-3 text-[13px] leading-snug">
       {w.length ? (

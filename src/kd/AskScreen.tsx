@@ -7,6 +7,7 @@ import { MAX, useConversation, type ChatCtx, type Msg } from "@/components/chat/
 import { Circle, money } from "./ui";
 import Orb from "./Orb";
 import { BudgetCard, Compare, Rec, USES, UseTiles, useLaptop, type Brief } from "./AskCards";
+import { CHOICES, ChoiceCard, answerOf, askOf, isCard } from "./Choices";
 
 // The voice models and their code load only when Voice is pressed.
 const VoiceMode = lazy(() => import("./voice/VoiceMode"));
@@ -34,23 +35,40 @@ const Dots = () => (
 );
 
 // An answer: [l:ID] codes become linked names and cards; a last line [f:a|b|c] holds the model's follow-ups (also
-// hidden while it streams in); a blank line starts a new bubble.
+// hidden while it streams in); [ask:x] after a question shows its card (Choices.tsx); a blank line starts a new bubble.
 const FOLLOW = /\n*\[f:([^\]]*)\]?\s*$/;
-const pills = (s: string) => (s.match(FOLLOW)?.[1] ?? "").split("|").map((p) => p.trim()).filter((p) => p && p.length <= 40);
-const body = (s: string) => s.replace(FOLLOW, "");
+const MARK = /\s*\[(?:ask:\w+|end)\]/g;
+const pills = (s: string) => (s.replace(MARK, "").match(FOLLOW)?.[1] ?? "").split("|").map((p) => p.trim()).filter((p) => p && p.length <= 40);
+const body = (s: string) => s.replace(MARK, "").replace(FOLLOW, "");
 const bubbles = (s: string) => body(s).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 const parts = (s: string) => s.split(/\[l:(\d+)\]/);
 const ids = (s: string) => [...new Set([...s.matchAll(/\[l:(\d+)\]/g)].map((m) => Number(m[1])))];
 
-// The guided answers, read back from the conversation: the tile tapped after "what for", the "Up to $X" after the budget.
+// The guided answers, read back from the conversation: what was tapped (or typed the same way) after each card's question,
+// the site's scripted ones (ui) and the model's ([ask:x]).
 function briefOf(msgs: Msg[]): Brief {
   const b: Brief = {};
   msgs.forEach((m, i) => {
     const next = msgs[i + 1]?.content;
-    if (m.ui?.type === "use" && next) b.use = USES.find((u) => u.label === next)?.k;
-    if (m.ui?.type === "budget" && next) b.budget = Number(next.replace(/\D/g, "")) || undefined;
+    if (!next || m.role !== "assistant") return;
+    const k = m.ui?.type ?? askOf(m.content);
+    if (k === "use") b.use = USES.find((u) => u.label === next)?.k ?? b.use;
+    else if (k === "budget") b.budget = Number(next.replace(/\D/g, "")) || b.budget;
+    else if (k) Object.assign(b, answerOf(k, next));
   });
   return b;
+}
+
+// The card for the model's question ([ask:x]): the older use and budget cards, or a consultation card. A tap answers it.
+function Ask({ k, gaming, send }: { k?: string; gaming: boolean; send: (text: string) => void }) {
+  if (!isCard(k)) return null;
+  if (k === "use") return <UseTiles onPick={(u) => send(u.label)} />;
+  if (k === "budget") return <BudgetCard gaming={gaming} onDone={(v) => send(`Up to ${money(v)}`)} />;
+  return (
+    <div className="pl-2">
+      <ChoiceCard set={CHOICES[k]} onPick={(say) => send(say)} />
+    </div>
+  );
 }
 
 function Name({ id }: { id: number }) {
@@ -177,7 +195,7 @@ export default function AskScreen() {
   const lastIsAnswer = !busy && last > 0 && msgs[last].role === "assistant" && !msgs[last].ui && !!msgs[last].content;
 
   // Under the latest answer: "Compare these two" when it showed two cards, then the model's own follow-ups. Max 3.
-  const follow = lastIsAnswer ? [...(ids(msgs[last].content).length >= 2 ? [COMPARE] : []), ...pills(msgs[last].content)].filter((p, i, a) => a.indexOf(p) === i).slice(0, 3) : [];
+  const follow = lastIsAnswer && !isCard(askOf(msgs[last].content)) ? [...(ids(msgs[last].content).length >= 2 ? [COMPARE] : []), ...pills(msgs[last].content)].filter((p, i, a) => a.indexOf(p) === i).slice(0, 3) : [];
   const tap = (p: string) => {
     const two = ids(msgs[last].content);
     if (p === COMPARE && two.length >= 2) push(COMPARE, { content: "Here is where each one wins.", ui: { type: "compare", ids: [two[0], two[1]] } });
@@ -275,6 +293,7 @@ export default function AskScreen() {
                     {m.ui?.type === "use" && open && <UseTiles onPick={pickUse} />}
                     {m.ui?.type === "budget" && open && <BudgetCard gaming={brief.use === "game" || brief.use === "media"} onDone={(v) => send(`Up to ${money(v)}`)} />}
                     {m.ui?.type === "compare" && <Compare ids={m.ui.ids} />}
+                    {open && !m.ui && <Ask k={askOf(m.content)} gaming={!!brief.games || brief.use === "game" || brief.use === "media"} send={send} />}
                     {cards.length > 0 && (
                       <div className="flex gap-2.5 overflow-x-auto pl-2 [scrollbar-width:none]">
                         {cards.map((id, k) => (
