@@ -198,8 +198,9 @@ export function answerOf(key: string, text: string): Partial<Brief> {
   return { ...(o?.set ?? {}), ...extra };
 }
 
+// A neutral square mark for the option's icon (the list card's rows; colour tiles stay with the uses).
 const Mark = ({ Icon, size = 19 }: { Icon: LucideIcon; size?: number }) => (
-  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-chip">
+  <span className="grid size-9 shrink-0 place-items-center rounded-[calc(36px*0.26)] bg-chip">
     <Icon size={size} strokeWidth={1.7} />
   </span>
 );
@@ -210,7 +211,7 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
   const [extra, setExtra] = useState(false);
   const pick = (o: { say: string; set?: Partial<Brief> }) =>
     extra && set.extra ? onPick(o.say + set.extra.say, { ...o.set, ...set.extra.set }) : onPick(o.say, o.set ?? {});
-  const row = "flex w-full items-center gap-3 rounded-[22px] bg-white py-2 pr-4 pl-2 text-left transition active:scale-[.98]";
+  const row = "kd-row";
 
   return (
     <div className="grid gap-2">
@@ -235,7 +236,7 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
               aria-pressed={set.multi ? on.includes(o) : undefined}
               onClick={() => (set.multi ? toggle(o) : pick(o))}
               // An odd last tile takes the whole row.
-              className={`relative flex flex-col items-start gap-2 rounded-[22px] bg-white p-3 text-left transition active:scale-[.97] ${on.includes(o) ? "shadow-[inset_0_0_0_2px_#111]" : ""} ${i === set.options.length - 1 && i % 2 === 0 ? "col-span-2" : ""}`}
+              className={`relative flex flex-col items-start gap-2 rounded-[22px] p-3 text-left ${on.includes(o) ? "bg-[color-mix(in_srgb,var(--color-acc)_6%,#fff)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-acc)_25%,transparent)]" : "bg-white"} ${i === set.options.length - 1 && i % 2 === 0 ? "col-span-2" : ""}`}
             >
               <Mark Icon={o.Icon} size={o.icon} />
               {on.includes(o) && (
@@ -251,7 +252,8 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
           ))}
         </div>
       ) : (
-        set.options.map((o) => {
+        <div className="kd-list">
+        {set.options.map((o) => {
           const picked = on.includes(o);
           return (
             <button
@@ -259,7 +261,7 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
               type="button"
               aria-pressed={set.multi ? picked : undefined}
               onClick={() => (set.multi ? toggle(o) : pick(o))}
-              className={`${row} ${picked ? "shadow-[inset_0_0_0_2px_#111]" : ""}`}
+              className={row}
             >
               <Mark Icon={o.Icon} size={o.icon} />
               <span className="min-w-0 flex-1">
@@ -269,9 +271,9 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
               {picked && <Check size={18} strokeWidth={2.2} />}
             </button>
           );
-        })
-      )}
-      {set.extra && (
+        })}
+        {/* ponytail: the add-on switch sits in the rows card; only a rows question (uni) has one today. */}
+        {set.extra && (
         <button type="button" role="switch" aria-checked={extra} onClick={() => setExtra((x) => !x)} className={`${row} justify-between`}>
           <span className="flex items-center gap-3">
             <Mark Icon={set.extra.Icon ?? Gamepad2} />
@@ -284,6 +286,8 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
             <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${extra ? "left-[18px]" : "left-0.5"}`} />
           </span>
         </button>
+        )}
+        </div>
       )}
       <div className="flex items-center justify-center gap-2 pt-1">
         {set.multi && (
@@ -295,7 +299,7 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
               const picked = set.options.filter((o) => on.includes(o));
               onPick(`${set.multi!.lead} ${list(picked.map((o) => o.say))}.`, Object.assign({}, ...picked.map((o) => o.set ?? {})));
             }}
-            className="h-11 rounded-full bg-ink px-6 text-[15px] font-medium text-white transition active:scale-95 disabled:opacity-40"
+            className="kd-btn disabled:opacity-40"
           >
             {on.length ? `Done, ${on.length} picked` : "Done"}
           </button>

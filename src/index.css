@@ -290,7 +290,8 @@ body {
 .t-teal { --t1: #3cc8d0; --t2: #0e8f9e; }
 .t-sky { --t1: #7fb6ff; --t2: #2f6df2; }
 
-/* Buttons: the glossy pill (primary) and the white pill (second action). Step up on hover, press on click. */
+/* Buttons: the glossy pill (primary) and the glossy white pill (second action), both lit from above like the tiles.
+   Step up on hover, press on click. */
 .kd-btn,
 .kd-btn-white {
   display: inline-flex;
@@ -316,11 +317,25 @@ body {
 }
 .kd-btn-white {
   color: var(--color-ink);
-  background: #fff;
-  box-shadow: inset 0 0 0 1px var(--color-line), 0 1px 2px rgb(16 18 24 / 0.06);
+  background: linear-gradient(180deg, #fff, #eef0f4);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 0 0 1px rgb(16 18 24 / 0.08),
+    inset 0 -1px 0 rgb(16 18 24 / 0.06),
+    0 1px 2px rgb(16 18 24 / 0.08),
+    0 8px 18px -10px rgb(16 18 24 / 0.28);
+}
+/* WhatsApp keeps its own green, lit the same way. */
+.kd-btn.wa {
+  background: linear-gradient(180deg, #4ad884, #1fae56);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(0 0 0 / 0.1),
+    0 1px 2px rgb(0 0 0 / 0.14),
+    0 8px 18px -8px rgb(31 174 86 / 0.7);
 }
 .kd-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
-.kd-btn-white:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1px #c9cdd6, 0 10px 24px -12px rgb(16 18 24 / 0.18); }
+.kd-btn-white:hover { transform: translateY(-1px); filter: brightness(1.02); }
 .kd-btn:active,
 .kd-btn-white:active { transform: scale(0.97); }
 .kd-btn .ms,
@@ -330,14 +345,15 @@ body {
 .kd-btn.lg,
 .kd-btn-white.lg { --h: 54px; font-size: 16px; }
 
-/* Pill with a round flat icon. Never moves. Selected = light accent fill + soft accent border, the same for every pill. */
+/* Filter pill (spec A1): a rounded rectangle whose corner nests around a flat square icon (tile corner + the 6px gap).
+   Never moves. Selected = light accent fill + soft accent border, the same for every pill. */
 .kd-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 40px;
   padding: 0 14px 0 6px;
-  border-radius: 999px;
+  border-radius: calc(28px * 0.26 + 6px);
   font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
@@ -355,12 +371,34 @@ body {
 }
 .kd-pill .kd-tile {
   --s: 28px;
-  border-radius: 50%;
   background: var(--t2);
   box-shadow: none;
 }
 .kd-pill .kd-tile::before { content: none; }
 .kd-pill .kd-tile .ms { font-size: 16px; filter: none; }
+
+/* A flat tile: the tile's colour without its light, for small icons in pills and list rows. */
+.kd-tile.flat { background: var(--t2); box-shadow: none; }
+.kd-tile.flat::before { content: none; }
+.kd-tile.flat .ms { filter: none; }
+
+/* A list card: one white card, one row per answer, hairlines between rows (chat's guided questions). */
+.kd-list { display: grid; border-radius: 22px; background: #fff; padding: 2px 12px; }
+.kd-list > * + * { border-top: 1px solid var(--color-line); }
+.kd-row { display: flex; width: 100%; align-items: center; gap: 12px; padding: 10px 0; text-align: left; }
+
+/* A small tag on a card ("Best match"): the selected look, as a label. */
+.kd-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-acc) 6%, #fff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-acc) 25%, transparent);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .kd-btn, .kd-btn-white { transition: none; }

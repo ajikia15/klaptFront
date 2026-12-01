@@ -537,6 +537,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
                   />
                 ) : guide === "use" ? (
                   <UseTiles
+                    look="photos"
                     onPick={(u) => {
                       setBrief((b) => ({ ...b, use: u.k }));
                       ask.current(u.label);

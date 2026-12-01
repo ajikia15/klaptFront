@@ -3,9 +3,9 @@ import { fits, gbOf, kgOf, short, tierOf, type Brief, type Use } from "./brief";
 export { tierOf, type Brief, type Use };
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, Equal, Gamepad2, Gauge, Info, Laptop, MessageCircle, Minus, Rocket, Sparkles } from "lucide-react";
+import { Check, Equal, Gamepad2, Gauge, Info, Laptop, Minus, Rocket } from "lucide-react";
 import type { LaptopT } from "@/interfaces/laptopT";
-import { Meta, Pill, money, specLine } from "./ui";
+import { Icon, Meta, Tile, money, specLine } from "./ui";
 import { laptopQ } from "./data";
 
 // The guided picking cards of Kaido AI (design rounds 2026-11-28, board Ls6mGVBeiVwa6vRTtF293i): what-for tiles
@@ -14,33 +14,52 @@ import { laptopQ } from "./data";
 
 export const useLaptop = (id: number) => useQuery({ ...laptopQ(id), enabled: id > 0 }).data as LaptopT | undefined;
 
-// Pictures: 3dicons by Vijay Verma, CC0 (https://3dicons.co), colour "dynamic" finish, in public/3d.
-
-export const USES: { k: Use; label: string; img: string; say: string }[] = [
-  { k: "game", label: "Gaming", img: "/3d/gaming.webp", say: "Games first, so graphics matter most." },
-  { k: "school", label: "School and uni", img: "/3d/school.webp", say: "Coursework and notes, so weight and price matter." },
-  { k: "work", label: "Work and coding", img: "/3d/work.webp", say: "Work and code, so the processor and memory matter." },
-  { k: "media", label: "Photo and video", img: "/3d/media.webp", say: "Editing leans on graphics and a good screen." },
+// Each use: its tile (same colour and glyph as the home page), a hint of what matters for a beginner, and, for voice
+// mode, a laptop photo of that kind (an example of the kind, not a pick: owner 2026-12-01).
+export const USES: { k: Use; label: string; c: string; icon: string; hint: string; img?: string; say: string }[] = [
+  { k: "game", label: "Gaming", c: "t-red", icon: "sports_esports", hint: "Graphics matter most", img: "/laptops/legion-5.webp", say: "Games first, so graphics matter most." },
+  { k: "school", label: "School and uni", c: "t-blue", icon: "school", hint: "Weight and price matter", img: "/laptops/thinkpad-x380-yoga.webp", say: "Coursework and notes, so weight and price matter." },
+  { k: "work", label: "Work and coding", c: "t-graphite", icon: "work", hint: "Processor and memory matter", img: "/laptops/thinkpad-e15.webp", say: "Work and code, so the processor and memory matter." },
+  { k: "media", label: "Photo and video", c: "t-pink", icon: "brush", hint: "Graphics and a good screen", img: "/laptops/zephyrus-g14.webp", say: "Editing leans on graphics and a good screen." },
   // Not the money first: what it will do, in everyday words (the week card, owner 2026-12-01).
-  { k: "any", label: "Help me decide", img: "/3d/decide.webp", say: "No problem. What will it do in a normal week? Pick up to three. [ask:week]" },
+  { k: "any", label: "Help me decide", c: "t-orange", icon: "help", hint: "A few easy questions instead", say: "No problem. What will it do in a normal week? Pick up to three. [ask:week]" },
 ];
 
-export function UseTiles({ onPick }: { onPick: (u: (typeof USES)[number]) => void }) {
+// Chat shows the uses as a list with hints (read at leisure); voice mode as photos (taken in at a glance while the
+// assistant talks). Spec: https://claude.ai/artifact/AZPFJpcPmZf37L2K1vGYbr
+export function UseTiles({ onPick, look = "list" }: { onPick: (u: (typeof USES)[number]) => void; look?: "list" | "photos" }) {
+  if (look === "photos")
+    return (
+      <div className="grid grid-cols-2 gap-2 pl-2">
+        {USES.map((u) =>
+          u.img ? (
+            <button key={u.k} type="button" onClick={() => onPick(u)} className="grid gap-2 rounded-[22px] bg-white p-1.5 pb-3 text-left">
+              <span className="grid h-[92px] place-items-center rounded-[17px] bg-chip">
+                <img src={u.img} alt="" className="max-h-[72px] max-w-[84%] object-contain" />
+              </span>
+              <b className="px-1.5 text-[15px] font-semibold tracking-tight">{u.label}</b>
+            </button>
+          ) : (
+            <button key={u.k} type="button" onClick={() => onPick(u)} className="col-span-2 flex items-center gap-3 rounded-[calc(32px*0.26+8px)] bg-white p-2 pr-4 text-left">
+              <Tile c={u.c} icon={u.icon} size={32} className="flat" />
+              <b className="text-[15px] font-semibold tracking-tight">{u.label}</b>
+            </button>
+          ),
+        )}
+      </div>
+    );
   return (
-    <div className="grid grid-cols-2 gap-2.5 pl-2">
-      {USES.map((u) =>
-        u.k === "any" ? (
-          <button key={u.k} type="button" onClick={() => onPick(u)} className="col-span-2 flex items-center gap-3 rounded-full bg-white py-2.5 pr-5 pl-3 text-left transition active:scale-[.98]">
-            <img src={u.img} alt="" className="size-11" />
-            <b className="text-[15.5px] font-semibold tracking-tight">{u.label}</b>
-          </button>
-        ) : (
-          <button key={u.k} type="button" onClick={() => onPick(u)} className="rounded-[26px] bg-white p-2 pb-3 text-left transition active:scale-[.97]">
-            <img src={u.img} alt="" className="aspect-[3/2] w-full rounded-[19px] bg-gradient-to-b from-[#fdfdfd] to-[#ececee] object-contain py-2.5" />
-            <b className="mx-2 mt-2.5 block text-[15.5px] font-semibold tracking-tight">{u.label}</b>
-          </button>
-        ),
-      )}
+    <div className="kd-list ml-2">
+      {USES.map((u) => (
+        <button key={u.k} type="button" onClick={() => onPick(u)} className="kd-row">
+          <Tile c={u.c} icon={u.icon} size={32} className="flat" />
+          <span className="grid min-w-0 flex-1">
+            <b className="text-[15px] font-semibold tracking-tight">{u.label}</b>
+            <span className="text-[13px] text-mute">{u.hint}</span>
+          </span>
+          <Icon name="chevron_right" className="text-[20px] text-mute" />
+        </button>
+      ))}
     </div>
   );
 }
@@ -147,7 +166,8 @@ export function BudgetCard({ gaming, onDone }: { gaming: boolean; onDone: (v: nu
             key={t.n}
             type="button"
             onClick={() => setV(t.hi)}
-            className={`flex h-[38px] items-center justify-center gap-1.5 rounded-full text-sm font-medium transition ${j === i ? "bg-ink text-white" : "bg-chip"}`}
+            aria-pressed={j === i}
+            className="kd-pill plain h-[38px] justify-center gap-1.5 px-2 text-sm"
           >
             <t.Icon size={16} strokeWidth={1.7} /> {t.n}
           </button>
@@ -159,7 +179,7 @@ export function BudgetCard({ gaming, onDone }: { gaming: boolean; onDone: (v: nu
           <b className="font-semibold">{s.n}.</b> {gaming ? s.game : s.other}
         </span>
       </div>
-      <button type="button" onClick={() => onDone(v)} className="h-[50px] rounded-full bg-ink text-base font-medium text-white transition active:scale-[.98]">
+      <button type="button" onClick={() => onDone(v)} className="kd-btn lg">
         Show laptops
       </button>
     </div>
@@ -176,19 +196,19 @@ export function Rec({ id, best, brief, other, onAsk, full = false }: { id: numbe
   return (
     <div className={`flex shrink-0 flex-col gap-3 rounded-[30px] bg-white p-3.5 ${full ? "w-full" : "w-[min(330px,84vw)]"}`}>
       <div className="flex gap-3">
-        <div className="grid h-[112px] w-24 shrink-0 place-items-center rounded-[22px] bg-[#f1f1f2]">
+        <div className="grid h-[112px] w-24 shrink-0 place-items-center rounded-[18px] bg-chip">
           {l.images[0] ? <img src={l.images[0]} alt="" className="w-[84px] object-contain" /> : <Laptop size={34} strokeWidth={1.5} className="text-mute" />}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <Pill className="h-6 self-start text-[10.5px]">{best ? <><Sparkles size={11} fill="currentColor" /> Best match</> : "Also fits"}</Pill>
-          <div className="mt-1 line-clamp-2 text-[17px] leading-tight font-medium tracking-tight">{l.title}</div>
+          <span className="kd-tag self-start">{best ? "Best match" : "Also fits"}</span>
+          <div className="mt-1.5 line-clamp-2 font-display text-[17px] leading-tight font-bold tracking-[-0.01em]">{l.title}</div>
           <div className="truncate text-[11.5px] text-mute">{specLine(l)}</div>
           <Meta l={l} />
-          <div className="mt-auto text-[17px] font-bold tabular-nums">{money(l.price)}</div>
+          <div className="mt-auto font-display text-[17px] font-extrabold tabular-nums">{money(l.price)}</div>
         </div>
       </div>
-      <div>
-        <div className="text-sm font-semibold tracking-tight">Why it fits you</div>
+      <div className="rounded-[16px] bg-chip px-3 py-2.5">
+        <div className="font-display text-sm font-bold tracking-tight">Why it fits you</div>
         <ul className="mt-2 grid gap-[7px] text-[13.5px] leading-snug">
           {f.checks.map((t) => (
             <li key={t} className="flex gap-2">
@@ -205,11 +225,11 @@ export function Rec({ id, best, brief, other, onAsk, full = false }: { id: numbe
         </ul>
       </div>
       <div className="mt-auto flex items-center gap-2">
-        <Link to="/laptop/$laptopId" params={{ laptopId: String(id) }} className="inline-flex h-[38px] flex-1 items-center justify-center gap-2.5 rounded-full border border-[#cfcfd2] text-[13px] font-medium">
-          View product <ArrowRight size={16} />
+        <Link to="/laptop/$laptopId" params={{ laptopId: String(id) }} className="kd-btn-white sm flex-1">
+          See details
         </Link>
-        <button type="button" onClick={() => onAsk(l)} className="inline-flex h-[38px] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-[#6b6b70] hover:text-ink">
-          <MessageCircle size={15} /> Ask about this one
+        <button type="button" onClick={() => onAsk(l)} className="kd-btn sm flex-1">
+          Ask about it
         </button>
       </div>
     </div>

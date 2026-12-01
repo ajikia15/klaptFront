@@ -1,10 +1,10 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowDown, ArrowLeft, AudioLines, BadgeHelp, Copy, Gamepad2, Laptop, Plane, Plus, RotateCcw, Send, ShieldCheck, Square, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeft, AudioLines, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { LaptopT } from "@/interfaces/laptopT";
 import { MAX, useConversation, type ChatCtx, type Msg } from "@/components/chat/useConversation";
-import { Circle, money } from "./ui";
+import { Circle, Icon, Tile, money } from "./ui";
 import Orb from "./Orb";
 import { BudgetCard, Compare, Rec, USES, UseTiles, useLaptop, type Brief } from "./AskCards";
 import { CHOICES, ChoiceCard, answerOf, askOf, isCard } from "./Choices";
@@ -15,11 +15,12 @@ const VoiceMode = lazy(() => import("./voice/VoiceMode"));
 // Shopper sentences, not categories (cold-reader rule). "Help me pick a laptop" starts the guided questions;
 // the rest go to the AI as typed.
 const PICK = "Help me pick a laptop";
-// Short labels so every chip fits fully on a 360px phone; a tap sends the full question.
-const CHIPS: [LucideIcon, string, string][][] = [
-  [[Laptop, "Pick a laptop", PICK], [Gamepad2, "Gaming under 2k ₾", "Gaming under 2,000 ₾"]],
-  [[Plane, "Light for travel", "Light for travel"], [BadgeHelp, "Like-new?", "What does like-new mean?"]],
-  [[Copy, "Compare two", "Compare two laptops"], [ShieldCheck, "Is used safe?", "Is used safe?"]],
+// Short labels so every chip fits fully on a 360px phone; a tap sends the full question. Tile colours match the home
+// page's uses. Condition questions ("Like-new?", "Is used safe?") stay off the first screen: used never leads (owner rule).
+const CHIPS: [string, string, string, string][][] = [
+  [["t-blue", "laptop_mac", "Help me pick", PICK], ["t-red", "sports_esports", "Gaming under 2k ₾", "Gaming under 2,000 ₾"]],
+  [["t-yellow", "air", "Light for travel", "Light for travel"], ["t-green", "savings", "Under 1,500 ₾", "Something good under 1,500 ₾"]],
+  [["t-graphite", "compare_arrows", "Compare two", "Compare two laptops"], ["t-blue", "school", "For university", "A laptop for university"]],
 ];
 const COMPARE = "Compare these two";
 const BOX = 118; // the field grows to about five lines, then scrolls
@@ -27,7 +28,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Typing dots while the first words are on their way.
 const Dots = () => (
-  <span role="status" aria-label="Kaido AI is typing" className="flex h-5 items-center gap-1.5">
+  <span role="status" aria-label="The assistant is typing" className="flex h-5 items-center gap-1.5">
     {[0, 160, 320].map((d) => (
       <i key={d} className="size-[7px] rounded-full bg-mute opacity-40 motion-safe:animate-pulse" style={{ animationDelay: `${d}ms` }} />
     ))}
@@ -213,10 +214,8 @@ export default function AskScreen() {
             <ArrowLeft size={22} strokeWidth={1.7} />
           </Circle>
           <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] font-semibold tracking-tight">
-              Kaido <span className="font-normal">AI</span>
-            </h1>
-            <div className="truncate text-[15px] text-[#6b6b70]">{about ? `Asking about ${about.title}` : "Your personal laptop assistant"}</div>
+            <h1 className="font-display text-[20px] font-bold tracking-tight">Kaido assistant</h1>
+            <div className="truncate text-[14px] text-mute">{about ? `Asking about ${about.title}` : "Knows every laptop in the shop"}</div>
           </div>
           <Circle label="New chat" onClick={reset}>
             <Plus size={22} strokeWidth={1.7} />
@@ -232,9 +231,11 @@ export default function AskScreen() {
               <RotateCcw size={20} strokeWidth={1.7} />
             </Circle>
           </div>
-          <h1 className="mt-4 shrink-0 text-center text-[34px] font-semibold tracking-[-0.04em] [@media(min-height:780px)]:mt-[clamp(28px,7dvh,72px)]">Ask Kaido</h1>
+          <h1 className="mx-auto mt-4 max-w-[340px] shrink-0 text-center font-display text-[30px] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance [@media(min-height:780px)]:mt-[clamp(28px,7dvh,72px)]">
+            What laptop are you looking for?
+          </h1>
           <p className="mx-auto mt-2.5 max-w-[300px] shrink-0 text-center text-base leading-snug text-[#707074]">
-            {about ? `Ask anything about the ${about.title}.` : "Tell me what you need, and I'll find your perfect laptop."}
+            {about ? `Ask anything about the ${about.title}.` : "Tell me what it's for and roughly what you want to spend."}
           </p>
         </>
       )}
@@ -265,15 +266,15 @@ export default function AskScreen() {
               <div className="flex items-start gap-2.5">
                 <Orb size={58} />
                 <div className="min-w-0">
-                  <div className="mt-1 text-xl font-semibold tracking-tight">Hey there! 👋</div>
-                  <p className="mt-1 text-[15px] leading-snug text-[#55555a]">I'm Kaido AI. Tell me what you need, and I'll find the right laptop.</p>
+                  <div className="mt-1 font-display text-xl font-bold tracking-tight">Hi, I'm the Kaido assistant</div>
+                  <p className="mt-1 text-[15px] leading-snug text-ink-2">Tell me what you need the laptop for, and I'll find the ones that fit.</p>
                 </div>
               </div>
               {msgs.map((m, i) => {
                 if (m.role === "user")
                   return (
                     <div key={i} className="flex justify-end">
-                      <div className="max-w-[78%] rounded-[26px_26px_8px_26px] bg-ink px-[18px] py-4 text-[15px] leading-snug whitespace-pre-wrap text-white [overflow-wrap:anywhere]">{m.content}</div>
+                      <div className="max-w-[78%] rounded-[26px_26px_8px_26px] bg-acc px-[18px] py-4 text-[15px] leading-snug whitespace-pre-wrap text-white [overflow-wrap:anywhere]">{m.content}</div>
                     </div>
                   );
                 const bs = bubbles(m.content),
@@ -316,7 +317,7 @@ export default function AskScreen() {
                   {follow.length > 0 && (
                     <div className="-mr-3.5 flex gap-2 overflow-x-auto pr-3.5 [scrollbar-width:none]">
                       {follow.map((p) => (
-                        <button key={p} type="button" onClick={() => tap(p)} className="h-9 shrink-0 rounded-full bg-white px-3.5 text-[13px] font-medium whitespace-nowrap transition active:scale-95">
+                        <button key={p} type="button" onClick={() => tap(p)} className="kd-pill plain h-9 shrink-0 text-[13px]">
                           {p}
                         </button>
                       ))}
@@ -345,14 +346,14 @@ export default function AskScreen() {
           ) : (
             <div className="flex h-full flex-col">
               <div ref={middle} className="grid min-h-0 flex-1 place-items-center overflow-hidden">
-                {orb > 60 && <Orb size={orb} label="Kaido AI" />}
+                {orb > 60 && <Orb size={orb} label="Kaido assistant" />}
               </div>
               <div className="grid shrink-0 justify-items-center gap-2 px-3 pb-1">
                 {CHIPS.map((row, r) => (
                   <div key={r} className="flex flex-wrap justify-center gap-2">
-                    {row.map(([Icon, label, q]) => (
-                      <button key={label} type="button" onClick={() => say(q)} className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white px-3.5 text-[14px] font-medium whitespace-nowrap transition active:scale-95">
-                        <Icon size={19} strokeWidth={1.7} /> {label}
+                    {row.map(([c, icon, label, q]) => (
+                      <button key={label} type="button" onClick={() => say(q)} className="kd-pill shrink-0">
+                        <Tile c={c} icon={icon} size={28} /> {label}
                       </button>
                     ))}
                   </div>
@@ -417,12 +418,12 @@ export default function AskScreen() {
               <button type="button" aria-label="Add a photo or file" onClick={() => soon("Adding photos and files")} className="mr-auto grid size-[46px] place-items-center rounded-full bg-chip">
                 <Plus size={22} strokeWidth={1.7} />
               </button>
-              <button type="button" onClick={() => setVoice(true)} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-white px-[18px] text-[17px] font-medium shadow-[inset_0_0_0_1px_#d9d9dc]">
-                <AudioLines size={20} strokeWidth={1.7} /> Voice
+              <button type="button" onClick={() => setVoice(true)} className="kd-btn-white [--h:46px]">
+                <AudioLines size={19} strokeWidth={1.8} /> Voice
               </button>
               {/* Keys: without them React reuses one <button> for both, and the click on Stop can submit the question again. */}
               {busy ? (
-                <button key="stop" type="button" onClick={stop} className="inline-flex h-[46px] items-center gap-2 rounded-full bg-chip px-[18px] text-[17px] font-medium">
+                <button key="stop" type="button" onClick={stop} className="kd-btn-white [--h:46px]">
                   <Square size={16} fill="currentColor" /> Stop
                 </button>
               ) : (
@@ -430,16 +431,16 @@ export default function AskScreen() {
                   key="send"
                   type="submit"
                   disabled={!draft.trim()}
-                  className={`inline-flex h-[46px] items-center gap-2 rounded-full px-[18px] text-[17px] font-medium transition-colors duration-300 ${draft.trim() ? "bg-ink text-white" : "bg-chip opacity-50"}`}
+                  className="kd-btn [--h:46px] disabled:pointer-events-none disabled:opacity-40"
                 >
-                  <Send size={20} strokeWidth={1.7} /> Send
+                  <Icon name="arrow_upward" className="text-[20px]" /> Send
                 </button>
               )}
             </div>
           </form>
         )}
         {/* The AI label: one quiet line; once the field has been used it leaves phones (kept for screen readers). */}
-        <p className={`mt-2 text-center text-[11px] leading-snug text-mute ${used ? "max-md:sr-only" : ""}`}>Kaido AI can be wrong. Check the details before you buy.</p>
+        <p className={`mt-2 text-center text-[11px] leading-snug text-mute ${used ? "max-md:sr-only" : ""}`}>The assistant can be wrong. Check the details before you buy.</p>
       </div>
       {voice && (
         <Suspense fallback={null}>

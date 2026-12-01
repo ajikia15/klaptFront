@@ -63,7 +63,7 @@ export const FaqList = ({ n = FAQ.length }: { n?: number }) => (
 export const WhatsApp = ({ text, className = "" }: { text?: string; className?: string }) => {
   const href = waLink(text);
   return href ? (
-    <a href={href} target="_blank" rel="noreferrer" className={`inline-flex h-12 items-center justify-center rounded-full bg-[#25d366] px-6 font-semibold text-white ${className}`}>
+    <a href={href} target="_blank" rel="noreferrer" className={`kd-btn wa ${className}`}>
       Message us on WhatsApp
     </a>
   ) : null;
