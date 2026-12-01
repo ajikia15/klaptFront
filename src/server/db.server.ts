@@ -22,6 +22,8 @@ CREATE INDEX IF NOT EXISTS "chat_updatedAt" ON "chat" ("updatedAt");
 CREATE TABLE IF NOT EXISTS "voice_log" ("sid" text NOT NULL, "at" text NOT NULL, "cid" text, "did" text, "ev" text NOT NULL);
 CREATE INDEX IF NOT EXISTS "voice_log_sid" ON "voice_log" ("sid");
 CREATE INDEX IF NOT EXISTS "voice_log_at" ON "voice_log" ("at");
+-- Site switches the admin flips (server/voice.server.ts): key → value.
+CREATE TABLE IF NOT EXISTS "setting" ("key" text PRIMARY KEY NOT NULL, "value" text NOT NULL);
 CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer NOT NULL, "up" boolean NOT NULL, "at" text NOT NULL, PRIMARY KEY ("chatId", "n"));
 `).then(() =>
   // Columns added after the table existed. SQLite has no ADD COLUMN IF NOT EXISTS, so a duplicate is fine.

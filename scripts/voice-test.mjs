@@ -184,7 +184,9 @@ for (const [name, steps] of runs) {
   page.on("pageerror", (e) => console.log(`  page error: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && console.log(`  console error: ${m.text().slice(0, 200)}`));
   await page.goto(`${URL_}/ask`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  const button = page.getByRole("button", { name: "Voice", exact: true });
+  if (!(await button.isVisible({ timeout: 5000 }).catch(() => false))) throw new Error("No Voice button: voice is off. Turn it on with the switch at the top of /ask (as admin) first.");
+  await button.click();
   const dlg = page.locator('[aria-label="Voice mode"]');
   const now = () =>
     dlg.evaluate((d) => ({ phase: d.dataset.phase, guide: d.dataset.guide, cards: d.dataset.cards, line: d.querySelector("p[aria-live]")?.textContent ?? "", sid: d.dataset.sid }));
