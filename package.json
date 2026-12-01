@@ -12,7 +12,7 @@
     "start": "srvx serve --prod --entry dist/server/server.js -s ../client",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "lint": "eslint .",
-    "voice:test": "node scripts/voice-test.mjs",
+    "voice:test": "node --experimental-strip-types scripts/voice-test.mjs",
     "chats": "node --experimental-strip-types --env-file=.env scripts/chats.mjs"
   },
   "dependencies": {

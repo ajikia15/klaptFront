@@ -1,28 +1,33 @@
-// Voice mode tester: talks to the real /ask voice mode in headless Chromium through a fake mic, a scripted
-// conversation at a time, and checks what a shopper would notice. Every line goes through the real pipeline
-// (Silero VAD, Groq Whisper, the chat model, Groq Orpheus). The shopper's lines are spoken by espeak-ng when it's
-// installed, else by the app's own /api/voice/say (cached in the OS temp dir). Kaido's answers use Groq Orpheus: a run
-// of every scenario is ~30 of its requests, and a free Groq key has 100 a day and 1,200 tokens a minute.
-// Sessions run as the TESTER device, so the log marks them TEST.
+// Voice agent tester. Two modes:
+// - Text (default): each scenario's lines go to /api/chat with voice on, the way voice mode sends them, and the spoken
+//   answers are checked: the card Kaido asks with, laptop cards, length, a short first sentence, the spoken names, the
+//   goodbye. Fast and free of Groq quota; the model's answer is the same whether the words were heard or typed.
+// - Audio (--audio): only to chase a reported voice bug (owner, 2026-12-01). Drives the real /ask voice mode in headless
+//   Chromium through an injected mic: Silero VAD, Groq Whisper, the model, Groq Orpheus, and checks what only plays out
+//   in sound: time to first sound, cards in step with the voice, the voice not failing, barge-ins. Shopper lines are
+//   spoken by espeak-ng (else the app's /api/voice/say); Kaido's answers spend Groq Orpheus quota (free key: 100 a day).
+//   Synthetic speech says little about how well real people are heard: the session logs answer that.
+// Both run as the TESTER device, so the logs mark them TEST.
 //
 // Run (the app must be up: npm run dev, or any deploy):
-//   node scripts/voice-test.mjs                       every scenario below
-//   node scripts/voice-test.mjs guided names          some of them
-//   node scripts/voice-test.mjs --say "Hi" --say "Gaming, up to 3000 lari"   your own lines
-//   options: --url http://localhost:5173 (default) · --headed · --max-wait 4000 (ms to first sound)
-// Once: npx playwright install chromium
-// Exit code 1 when a check fails. Each session's replay: <url>/admin/voice/<sid>.
+//   npm run voice:test                                 every scenario, text
+//   npm run voice:test -- parent decide                some of them
+//   npm run voice:test -- --say "Hi" --say "Gaming, up to 3000 lari"   your own lines
+//   npm run voice:test -- barge --audio                through the real mic and voice
+//   options: --url http://localhost:5173 (default) · --audio · --headed · --max-wait 4000 (ms to first sound, audio)
+// Audio once: npx playwright install chromium
+// Exit code 1 when a check fails.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { plainCodes, speakable, TESTER } from "../src/kd/voice/speech.ts";
 
 // A step: what the shopper says, `over` to say it while Kaido is talking (a barge-in), and what should come back:
 // `guide` the question card ([ask:x]) Kaido shows, `cards` that it shows laptop cards, `end` that it says goodbye
-// and closes the mic.
+// and closes the mic. A scenario with an `over` step is audio only.
 const SCENARIOS = {
   guided: [
     { say: "Hi, I need a new laptop.", guide: "use" },
@@ -54,11 +59,71 @@ const URL_ = arg("--url", "http://localhost:5173").replace(/\/$/, "");
 const MAX_WAIT = Number(arg("--max-wait", 4000));
 const own = process.argv.flatMap((a, i) => (process.argv[i - 1] === "--say" ? [{ say: a }] : []));
 const names = process.argv.slice(2).filter((a, i, all) => !a.startsWith("--") && !["--url", "--say", "--max-wait"].includes(all[i - 1]));
-const runs = own.length ? [["custom", own]] : Object.entries(SCENARIOS).filter(([k]) => !names.length || names.includes(k));
-if (!runs.length) throw new Error(`No scenario called ${names.join(", ")}. There are: ${Object.keys(SCENARIOS).join(", ")}`);
-
-const TESTER = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/kd/voice/speech.ts"), "utf8").match(/TESTER = "([^"]+)"/)[1];
+const AUDIO = process.argv.includes("--audio");
+const runs = (own.length ? [["custom", own]] : Object.entries(SCENARIOS).filter(([k]) => !names.length || names.includes(k))).filter(
+  ([k, steps]) => AUDIO || !steps.some((x) => x.over) || (console.log(`(skipping "${k}": a barge-in, run it with --audio)`), false),
+);
+if (!runs.length) throw new Error(`Nothing to run (${names.join(", ") || "no scenarios"}). There are: ${Object.keys(SCENARIOS).join(", ")}`);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const words = (s) => s.split(/\s+/).filter(Boolean).length;
+let failed = 0;
+const check = (ok, what) => {
+  console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failed++;
+};
+
+// Text: the conversation voice mode would have, minus the sound. History keeps what was spoken, codes plain, like VoiceMode.
+if (!AUDIO) {
+  const FILLER = /\b(gaming|thin|laptop|notebook)\b/i;
+  for (const [name, steps] of runs) {
+    console.log(`\n# ${name}`);
+    const msgs = [];
+    const cid = crypto.randomUUID();
+    for (const step of steps) {
+      msgs.push({ role: "user", content: step.say });
+      console.log(`\n  Shopper: ${step.say}`);
+      const send = () =>
+        fetch(`${URL_}/api/chat`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+          body: JSON.stringify({ messages: msgs.slice(-19), voice: true, cid, did: TESTER }),
+        });
+      let t0 = Date.now();
+      let r = await send();
+      // The app allows 8 chat requests a minute per address (chat.server.ts `limited`): wait it out, it isn't Kaido failing.
+      while (r.status === 429) {
+        console.log("  (the app's rate limit: waiting a minute)");
+        await new Promise((ok) => setTimeout(ok, 61_000));
+        t0 = Date.now();
+        r = await send();
+      }
+      let raw = "", first = 0;
+      for await (const chunk of r.body ?? []) (first ||= Date.now() - t0), (raw += new TextDecoder().decode(chunk));
+      const said = speakable(raw.replace(/\[f:[^\]]*\]?\s*$/, ""));
+      const ask = raw.match(/\[ask:(\w+)\]/)?.[1];
+      const spoken = [...raw.matchAll(/\[l:(\d+)\|([^\]]*)\]/g)].map((m) => `#${m[1]} "${m[2]}"`);
+      console.log(`  Kaido:   ${said || `(HTTP ${r.status})`}`);
+      if (ask) console.log(`  Card:    ${ask}`);
+      if (spoken.length) console.log(`  Names:   ${spoken.join(", ")}`);
+      console.log(`  (first text ${first} ms)`);
+      msgs.push({ role: "assistant", content: plainCodes(raw.replace(/\[f:[^\]]*\]?\s*$/, "")) || "…" });
+
+      check(r.ok && !!said, "Kaido answered");
+      const opener = said.split(/(?<=[.!?])\s/)[0] ?? "";
+      check(words(opener) <= 12, `opens with a short sentence (${words(opener)} words, ≤ 12): the voice starts sooner`);
+      check(words(said) <= 45, `answer is short (${words(said)} words, ≤ 45)`);
+      if (ask) check(/\?\s*\[ask:\w+\]/.test(raw), `the "${ask}" card comes right after its question`);
+      check(!spoken.some((n) => FILLER.test(n)), "spoken names carry no filler words");
+      if (step.guide) check(ask === step.guide, `asked with the "${step.guide}" card${ask && ask !== step.guide ? ` (got "${ask}")` : ""}`);
+      if (step.cards) check(spoken.length > 0, "showed laptop cards");
+      if (step.end) check(/\[end\]/.test(raw), "said goodbye and ended the session");
+    }
+  }
+  console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
+  process.exit(failed ? 1 : 0);
+}
+
+const { chromium } = await import("playwright");
 
 // The shopper's line as audio: espeak-ng (free, local), else the app's own voice route (Groq quota).
 const CACHE = join(tmpdir(), "kaido-voice-test");
@@ -101,8 +166,6 @@ const MIC = () => {
   };
 };
 
-const words = (s) => s.split(/\s+/).filter(Boolean).length;
-let failed = 0;
 const browser = await chromium.launch({ headless: !process.argv.includes("--headed"), args: ["--autoplay-policy=no-user-gesture-required"] });
 
 for (const [name, steps] of runs) {
@@ -140,10 +203,6 @@ for (const [name, steps] of runs) {
       await page.waitForTimeout(80);
     }
     return out;
-  };
-  const check = (ok, what) => {
-    console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`);
-    if (!ok) failed++;
   };
 
   // The greeting, then the conversation.

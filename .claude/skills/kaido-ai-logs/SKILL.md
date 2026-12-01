@@ -89,20 +89,24 @@ Bugs) and the good ones. One `todo.md` line pointing at it. A rule the owner sta
 | Behaviour, tone, a rule for text and voice | `src/server/chat/prompt.ts` (narrow lines, not rewrites) | a voice-test scenario or a curl to `/api/chat` |
 | Voice-only behaviour (length, first sentence, goodbye, card markers) | `VOICE` in `src/server/chat/chat.server.ts` | `npm run voice:test` |
 | Spoken names | `spokenName` / `FILLER` in `chat.server.ts` | asserts in `src/server/chat/chat.check.ts` |
-| Card timing, interruptions, pauses, captions | `src/kd/voice/VoiceMode.tsx` | `npm run voice:test` (its checks cover card timing) |
+| Card timing, interruptions, pauses, captions | `src/kd/voice/VoiceMode.tsx` | `npm run voice:test -- --audio` (its checks cover card timing) |
 | Speech text (what's read, sentence cutting, Whisper phantoms) | `src/kd/voice/speech.ts` | `src/kd/voice/speech.check.ts` |
-| Silence wait, barge-in sensitivity | `SILENCE`, `LISTEN`, `OVER` in `VoiceMode.tsx` | a voice-test `over: true` step |
+| Silence wait, barge-in sensitivity | `SILENCE`, `LISTEN`, `OVER` in `VoiceMode.tsx` | a voice-test `over: true` step, `--audio` |
 | Missing or wrong laptop facts | the listing (admin) or `scripts/seed-laptops.mjs` notes | tell the owner: the stock is theirs |
 | TTS limits, keys, providers | `CLAUDE.md` key table; Groq console | tell the owner |
 
 **Turn a real failure into a test:** add the shopper's exact words as a scenario in `SCENARIOS` in
 `scripts/voice-test.mjs` (with `guide`, `cards`, `end` expectations where they apply). Run it before and after the
-fix; the run costs Groq TTS quota (~2 requests per answer), so run the scenario you changed, not all of them.
+fix. It runs as text by default (the model's answer is the same heard or typed: cards, names, length, the opening
+sentence, the goodbye), which is quick and spends no Groq voice quota. `--audio` goes through the real mic and voice:
+only when the owner reports a voice bug (timing, cards out of step with the voice, the voice failing, cut-ins), owner
+2026-12-01. How well real people are heard comes from the session logs, never from synthetic speech.
 
 ```bash
 npm run dev                                   # or point --url at a deploy
 npm run voice:test -- <scenario> --url http://localhost:5173
 npm run voice:test -- --say "the shopper's words" --say "next line"
+npm run voice:test -- barge --audio           # only for a reported voice bug
 ```
 
 After edits: `node --experimental-strip-types src/server/chat/chat.check.ts`, the same for
