@@ -35,6 +35,16 @@ assert.ok(fits(slim, { picture: "rich" }).checks.includes("OLED screen"));
 assert.equal(fits(e15, { condition: "new" }).note, "Used, not new");
 assert.equal(fits(nitro, { size: "big" }).note, '15.6-inch, not the big size you asked for');
 
+// A parent's answers: Roblox needs no gaming card; school words for a child.
+assert.equal(fits(nitro, { who: "child", games: "kids" }).checks[0], "RTX 3050 Ti for Roblox, Minecraft and Fortnite");
+assert.equal(fits(e15, { who: "child", games: "kids" }).note, "Roblox and Minecraft run on it; a graphics card plays them smoother");
+assert.equal(fits(e15, { who: "child", field: "office" }).checks[0], "Plenty for homework, online lessons and YouTube");
+
+// What matters most.
+assert.ok(fits({ ...slim, year: 2023 }, { priority: "years" }).checks.includes("16GB RAM, from 2023: room to grow"));
+assert.equal(fits({ ...e15, year: 2021 }, { priority: "years" }).note, "From 2021, with 8GB RAM: a newer one lasts longer");
+assert.equal(fits(e15, { priority: "fast" }).note, "8GB RAM slows down with many apps open");
+
 // Never more than three checks, whatever they said.
 assert.ok(fits(g14, { games: "mid", budget: 3000, carry: "daily", size: "small", refresh: "smooth", condition: "like-new" }).checks.length <= 3);
 console.log("brief.check ok");

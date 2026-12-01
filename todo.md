@@ -23,6 +23,8 @@ add column isCertified which is false by default
 
 ## Improvements
 
+- Voice: a pronunciation glossary for laptop names the voice gets wrong (TUF said like "tough", ROG, Aorus, Zephyrus), applied to the spoken name before Groq reads it (owner, 2026-12-01)
+
 - GEORGIAN FONT
 - tooltips in content moderation
 - system settings (define front page laptops)

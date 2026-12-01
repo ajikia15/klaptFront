@@ -30,8 +30,11 @@ import { Route as AuthedAdminListingsRouteImport } from './routes/_authed/admin/
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiChatFeedbackRouteImport } from './routes/api/chat.feedback'
 import { Route as ApiVoiceHearRouteImport } from './routes/api/voice.hear'
+import { Route as ApiVoiceLogRouteImport } from './routes/api/voice.log'
 import { Route as ApiVoiceSayRouteImport } from './routes/api/voice.say'
 import { Route as AuthedAdminEditListingLaptopIdRouteImport } from './routes/_authed/admin/edit-listing.$laptopId'
+import { Route as AuthedAdminVoiceIndexRouteImport } from './routes/_authed/admin/voice.index'
+import { Route as AuthedAdminVoiceSidRouteImport } from './routes/_authed/admin/voice.$sid'
 import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api/auth/google/callback'
 
 const IndexRoute = IndexRouteImport.update({
@@ -138,6 +141,11 @@ const ApiVoiceHearRoute = ApiVoiceHearRouteImport.update({
   path: '/api/voice/hear',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceLogRoute = ApiVoiceLogRouteImport.update({
+  id: '/api/voice/log',
+  path: '/api/voice/log',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVoiceSayRoute = ApiVoiceSayRouteImport.update({
   id: '/api/voice/say',
   path: '/api/voice/say',
@@ -149,6 +157,16 @@ const AuthedAdminEditListingLaptopIdRoute =
     path: '/edit-listing/$laptopId',
     getParentRoute: () => AuthedAdminRouteRoute,
   } as any)
+const AuthedAdminVoiceIndexRoute = AuthedAdminVoiceIndexRouteImport.update({
+  id: '/voice/',
+  path: '/voice/',
+  getParentRoute: () => AuthedAdminRouteRoute,
+} as any)
+const AuthedAdminVoiceSidRoute = AuthedAdminVoiceSidRouteImport.update({
+  id: '/voice/$sid',
+  path: '/voice/$sid',
+  getParentRoute: () => AuthedAdminRouteRoute,
+} as any)
 const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
   id: '/callback',
   path: '/callback',
@@ -175,10 +193,13 @@ export interface FileRoutesByFullPath {
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/api/voice/hear': typeof ApiVoiceHearRoute
+  '/api/voice/log': typeof ApiVoiceLogRoute
   '/api/voice/say': typeof ApiVoiceSayRoute
   '/admin/': typeof AuthedAdminIndexRoute
   '/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
+  '/admin/voice/$sid': typeof AuthedAdminVoiceSidRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
+  '/admin/voice/': typeof AuthedAdminVoiceIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -199,10 +220,13 @@ export interface FileRoutesByTo {
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/api/voice/hear': typeof ApiVoiceHearRoute
+  '/api/voice/log': typeof ApiVoiceLogRoute
   '/api/voice/say': typeof ApiVoiceSayRoute
   '/admin': typeof AuthedAdminIndexRoute
   '/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
+  '/admin/voice/$sid': typeof AuthedAdminVoiceSidRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
+  '/admin/voice': typeof AuthedAdminVoiceIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -226,10 +250,13 @@ export interface FileRoutesById {
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/api/voice/hear': typeof ApiVoiceHearRoute
+  '/api/voice/log': typeof ApiVoiceLogRoute
   '/api/voice/say': typeof ApiVoiceSayRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
   '/_authed/admin/edit-listing/$laptopId': typeof AuthedAdminEditListingLaptopIdRoute
+  '/_authed/admin/voice/$sid': typeof AuthedAdminVoiceSidRoute
   '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
+  '/_authed/admin/voice/': typeof AuthedAdminVoiceIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -253,10 +280,13 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/chat/feedback'
     | '/api/voice/hear'
+    | '/api/voice/log'
     | '/api/voice/say'
     | '/admin/'
     | '/admin/edit-listing/$laptopId'
+    | '/admin/voice/$sid'
     | '/api/auth/google/callback'
+    | '/admin/voice/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -277,10 +307,13 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/chat/feedback'
     | '/api/voice/hear'
+    | '/api/voice/log'
     | '/api/voice/say'
     | '/admin'
     | '/admin/edit-listing/$laptopId'
+    | '/admin/voice/$sid'
     | '/api/auth/google/callback'
+    | '/admin/voice'
   id:
     | '__root__'
     | '/'
@@ -303,10 +336,13 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/chat/feedback'
     | '/api/voice/hear'
+    | '/api/voice/log'
     | '/api/voice/say'
     | '/_authed/admin/'
     | '/_authed/admin/edit-listing/$laptopId'
+    | '/_authed/admin/voice/$sid'
     | '/api/auth/google/callback'
+    | '/_authed/admin/voice/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -324,6 +360,7 @@ export interface RootRouteChildren {
   LaptopLaptopIdRoute: typeof LaptopLaptopIdRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRouteWithChildren
   ApiVoiceHearRoute: typeof ApiVoiceHearRoute
+  ApiVoiceLogRoute: typeof ApiVoiceLogRoute
   ApiVoiceSayRoute: typeof ApiVoiceSayRoute
 }
 
@@ -476,6 +513,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVoiceHearRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice/log': {
+      id: '/api/voice/log'
+      path: '/api/voice/log'
+      fullPath: '/api/voice/log'
+      preLoaderRoute: typeof ApiVoiceLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/voice/say': {
       id: '/api/voice/say'
       path: '/api/voice/say'
@@ -488,6 +532,20 @@ declare module '@tanstack/react-router' {
       path: '/edit-listing/$laptopId'
       fullPath: '/admin/edit-listing/$laptopId'
       preLoaderRoute: typeof AuthedAdminEditListingLaptopIdRouteImport
+      parentRoute: typeof AuthedAdminRouteRoute
+    }
+    '/_authed/admin/voice/': {
+      id: '/_authed/admin/voice/'
+      path: '/voice'
+      fullPath: '/admin/voice/'
+      preLoaderRoute: typeof AuthedAdminVoiceIndexRouteImport
+      parentRoute: typeof AuthedAdminRouteRoute
+    }
+    '/_authed/admin/voice/$sid': {
+      id: '/_authed/admin/voice/$sid'
+      path: '/voice/$sid'
+      fullPath: '/admin/voice/$sid'
+      preLoaderRoute: typeof AuthedAdminVoiceSidRouteImport
       parentRoute: typeof AuthedAdminRouteRoute
     }
     '/api/auth/google/callback': {
@@ -505,6 +563,8 @@ interface AuthedAdminRouteRouteChildren {
   AuthedAdminListingsRoute: typeof AuthedAdminListingsRoute
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
   AuthedAdminEditListingLaptopIdRoute: typeof AuthedAdminEditListingLaptopIdRoute
+  AuthedAdminVoiceSidRoute: typeof AuthedAdminVoiceSidRoute
+  AuthedAdminVoiceIndexRoute: typeof AuthedAdminVoiceIndexRoute
 }
 
 const AuthedAdminRouteRouteChildren: AuthedAdminRouteRouteChildren = {
@@ -512,6 +572,8 @@ const AuthedAdminRouteRouteChildren: AuthedAdminRouteRouteChildren = {
   AuthedAdminListingsRoute: AuthedAdminListingsRoute,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
   AuthedAdminEditListingLaptopIdRoute: AuthedAdminEditListingLaptopIdRoute,
+  AuthedAdminVoiceSidRoute: AuthedAdminVoiceSidRoute,
+  AuthedAdminVoiceIndexRoute: AuthedAdminVoiceIndexRoute,
 }
 
 const AuthedAdminRouteRouteWithChildren =
@@ -570,6 +632,7 @@ const rootRouteChildren: RootRouteChildren = {
   LaptopLaptopIdRoute: LaptopLaptopIdRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRouteWithChildren,
   ApiVoiceHearRoute: ApiVoiceHearRoute,
+  ApiVoiceLogRoute: ApiVoiceLogRoute,
   ApiVoiceSayRoute: ApiVoiceSayRoute,
 }
 export const routeTree = rootRouteImport

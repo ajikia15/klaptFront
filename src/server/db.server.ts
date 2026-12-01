@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS "favorite" ("id" integer PRIMARY KEY AUTOINCREMENT NO
 CREATE TABLE IF NOT EXISTS "chat" ("id" text PRIMARY KEY NOT NULL, "createdAt" text NOT NULL, "updatedAt" text NOT NULL, "page" text NOT NULL DEFAULT '', "messages" text NOT NULL, "meta" text NOT NULL DEFAULT '[]');
 CREATE INDEX IF NOT EXISTS "chat_updatedAt" ON "chat" ("updatedAt");
 -- Thumbs on an answer: chat id, index of the answer in its messages, up or down. One vote per answer, the last one wins.
+-- Voice sessions (routes/api/voice.log.ts): one row per flush, ev = JSON [Ev] (kd/voice/speech.ts). Kept 30 days.
+CREATE TABLE IF NOT EXISTS "voice_log" ("sid" text NOT NULL, "at" text NOT NULL, "cid" text, "did" text, "ev" text NOT NULL);
+CREATE INDEX IF NOT EXISTS "voice_log_sid" ON "voice_log" ("sid");
+CREATE INDEX IF NOT EXISTS "voice_log_at" ON "voice_log" ("at");
 CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer NOT NULL, "up" boolean NOT NULL, "at" text NOT NULL, PRIMARY KEY ("chatId", "n"));
 `).then(() =>
   // Columns added after the table existed. SQLite has no ADD COLUMN IF NOT EXISTS, so a duplicate is fine.

@@ -8,7 +8,7 @@ export type Brief = {
   use?: Use;
   budget?: number;
   also?: "game"; // "and some games after class"
-  games?: "light" | "mid" | "heavy";
+  games?: "kids" | "light" | "mid" | "heavy"; // kids: Roblox, Minecraft (a parent's answer)
   field?: Field;
   carry?: "daily" | "some" | "desk";
   who?: "me" | "child" | "teen" | "senior" | "gift";
@@ -17,6 +17,7 @@ export type Brief = {
   refresh?: "fast" | "smooth";
   picture?: "rich" | "sharp";
   pain?: string[]; // what bothers them about the laptop they have
+  priority?: "price" | "years" | "fast"; // what matters most, for someone who doesn't know specs ("easy to carry" is carry)
 };
 
 const money = (n: number) => `${n.toLocaleString("en-US")} ₾`; // ponytail: same as ui.tsx's, kept here so the check runs in node
@@ -28,7 +29,7 @@ const hzOf = (l: LaptopT) => parseInt(l.refreshRate) || 0;
 export const tierOf = (l: LaptopT) => (/40[89]0/.test(l.gpuModel) ? 3 : /40[67]0|30[78]0|RX ?6[78]00S/.test(l.gpuModel) ? 2 : /4050|30[56]0/.test(l.gpuModel) ? 1 : 0);
 export const short = (l: LaptopT) => l.title.replace(/ \(\d{4}\)$/, "");
 
-const GAMES = { light: "Valorant, CS2 and Fortnite", mid: "GTA V, Warzone and Apex", heavy: "the big new games" } as const;
+const GAMES = { kids: "Roblox, Minecraft and Fortnite", light: "Valorant, CS2 and Fortnite", mid: "GTA V, Warzone and Apex", heavy: "the big new games" } as const;
 const SIZE = { small: [0, 14.5], standard: [15, 15.9], big: [16, 99] } as const;
 const RANK = { new: 0, "like-new": 1, used: 2 } as const;
 
@@ -46,10 +47,12 @@ export function fits(l: LaptopT, b: Brief, other?: LaptopT) {
 
   // 1. What it's for, as deep as they told us.
   const games = b.games ?? (b.use === "game" || b.also ? "light" : undefined);
-  if (games) need(tier >= (games === "heavy" ? 2 : 1), `${l.gpuModel} for ${GAMES[games]}`, games === "heavy" ? "The biggest new games run better on a stronger graphics card" : "No gaming graphics card");
+  // Roblox and Minecraft run without a gaming graphics card: no "missing" note, a card is a plus.
+  if (games === "kids") (tier >= 1 ? c : soft).push(tier >= 1 ? `${l.gpuModel} for ${GAMES.kids}` : "Roblox and Minecraft run on it; a graphics card plays them smoother");
+  else if (games) need(tier >= (games === "heavy" ? 2 : 1), `${l.gpuModel} for ${GAMES[games]}`, games === "heavy" ? "The biggest new games run better on a stronger graphics card" : "No gaming graphics card");
   if (b.field === "code") c.push(`${l.processorModel} and ${l.ram} RAM for coding`);
   else if (b.field === "code-heavy") need(gbOf(l.ram) >= 32, `${l.ram} RAM for Docker and virtual machines`, `${l.ram} RAM is the minimum for heavy dev tools`);
-  else if (b.field === "office") c.push("Plenty for Excel, documents and calls");
+  else if (b.field === "office") c.push(b.who === "child" || b.who === "teen" ? "Plenty for homework, online lessons and YouTube" : "Plenty for Excel, documents and calls");
   else if (b.field === "design" || b.field === "photo") c.push(`${l.ram} RAM and ${l.storageCapacity} for your ${b.field === "photo" ? "photos" : "designs"}`);
   else if (b.field === "video" || b.field === "stream") need(tier >= 1, `${l.gpuModel} for editing, ${l.storageCapacity} for footage`, "Video editing runs better with a graphics card");
   else if (b.field === "video-heavy" || b.field === "3d") need(tier >= 2, `${l.gpuModel} for ${b.field === "3d" ? "3D and CAD" : "big video projects"}`, "Big 3D and video work runs better on a stronger graphics card");
@@ -59,6 +62,10 @@ export function fits(l: LaptopT, b: Brief, other?: LaptopT) {
     else if (b.use === "work") c.push(`${l.processorModel} and ${l.ram} RAM`);
     else if (b.use !== "school") c.push(`${l.gpuModel}, ${l.ram} RAM`);
   }
+
+  // What matters most to them, when the use doesn't decide it. "price" is the model's pick (the cheapest that fits).
+  if (b.priority === "years") need(gbOf(l.ram) >= 16 && l.year >= 2022, `${l.ram} RAM, from ${l.year}: room to grow`, `From ${l.year}, with ${l.ram} RAM: a newer one lasts longer`);
+  else if (b.priority === "fast") need(gbOf(l.ram) >= 16, `${l.processorModel} and ${l.ram} RAM for many apps at once`, `${l.ram} RAM slows down with many apps open`);
 
   // 2. Money.
   if (b.budget) need(l.price <= b.budget, `${money(l.price)} is inside your ${money(b.budget)}`, `${money(l.price - b.budget)} over your ${money(b.budget)}`);

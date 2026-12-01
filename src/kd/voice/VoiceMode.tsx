@@ -4,7 +4,8 @@
 // (/api/voice/say) as soon as it's complete. Talking over Kaido stops it; an interruption that turns out empty gets
 // "say it again". When Kaido asks what the laptop is for or the budget, the text chat's guided cards show as tap answers.
 // A minute of quiet, or a goodbye, pauses it: the mic closes until a tap. Turns join the chat's history (push), so text
-// and voice share one conversation.
+// and voice share one conversation. Every session is logged (/api/voice/log: what the screen showed, what was heard,
+// taps, cuts, timings) and replays here from the admin (/admin/voice).
 import { useEffect, useRef, useState } from "react";
 import { Columns2, Mic, X } from "lucide-react";
 import type { MicVAD } from "@ricky0123/vad-web";
@@ -15,7 +16,7 @@ import { AnalyserLevels, type LevelSource } from "../orb/audio";
 import { BudgetCard, Compare, Rec, UseTiles, type Brief } from "../AskCards";
 import { CHOICES, ChoiceCard, askOf, isCard } from "../Choices";
 import { Circle, money } from "../ui";
-import { fit, followUps, plainCodes, sentences, speakable, wav } from "./speech";
+import { fit, followUps, plainCodes, sentences, speakable, wav, type Ev, type Note, type Screen } from "./speech";
 
 // Knobs. SILENCE is the biggest single wait in a turn (the library's default is 1400 ms); too short and people
 // get cut off mid-thought. ponytail: a fixed pause; Smart Turn (an open end-of-turn model) if cut-offs show up.
@@ -41,9 +42,10 @@ type Props = {
   ids: () => { cid: string; did?: string }; // the chat's log ids
   ctx?: ChatCtx;
   onClose: () => void;
+  replay?: (Partial<Screen> & { t: number })[]; // a logged session's screens: no mic, no voice, nothing logged
 };
 
-export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
+export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [line, setLine] = useState("");
   const [cards, setCards] = useState<number[]>([]);
@@ -58,21 +60,41 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
   const [out, setOut] = useState<LevelSource | null>(null);
   const [timings, setTimings] = useState<Timing[]>([]);
   const [orb] = useState(() => Math.round(Math.min(300, innerWidth * 0.72, innerHeight * 0.36)));
-  const debug = import.meta.env.DEV || location.search.includes("timings");
+  const debug = !replay && (import.meta.env.DEV || location.search.includes("timings"));
   // Latest props for the engine, which is set up once.
   const live = useRef({ msgs, push, ids, ctx });
   live.current = { msgs, push, ids, ctx };
   const ask = useRef<(text: string, keep?: boolean) => void>(() => {});
   // ?demo=N (dev): one scripted moment of a turn, no mic, Groq or Gemini; for screenshots and design rounds.
   const demo = useRef(import.meta.env.DEV ? new URLSearchParams(location.search).get("demo") : null).current;
+  const script = useRef(replay ?? (demo !== null ? [{ t: 0, ...(DEMO[Number(demo)] ?? DEMO[0]) }] : null)).current;
   const wake = useRef(() => {});
   const audio = useRef<AudioContext | null>(null);
 
+  // The session log: a screen line whenever what's shown changes, plus what happened (note); sent after every turn.
+  const rec = useRef({ sid: crypto.randomUUID(), t0: performance.now(), ev: [] as Ev[] });
+  const note = (e: Note) => script || rec.current.ev.push({ t: Math.round(performance.now() - rec.current.t0), ...e });
+  const flush = () => {
+    const ev = rec.current.ev.splice(0);
+    if (!ev.length || script) return;
+    const body = JSON.stringify({ sid: rec.current.sid, ...live.current.ids(), ev });
+    fetch("/api/voice/log", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body }).catch(() => {});
+  };
   useEffect(() => {
-    if (demo === null) return;
-    const show = (s: (typeof DEMO)[number]) => {
-      setPhase(s.phase);
-      setLine(s.line);
+    note({ k: "screen", phase, line, cards, guide, compare, pills });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, line, cards, guide, compare, pills]);
+  useEffect(() => {
+    addEventListener("pagehide", flush); // a closed tab never unmounts
+    return () => (removeEventListener("pagehide", flush), flush());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!script) return;
+    const show = (s: Partial<Screen> & { brief?: Brief }) => {
+      setPhase((s.phase as Phase) ?? "listening");
+      setLine(s.line ?? "");
       setCards(s.cards ?? []);
       setPills(s.pills ?? []);
       setGuide(s.guide ?? null);
@@ -80,7 +102,8 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       setBrief(s.brief ?? {});
       setTop(null);
     };
-    show(DEMO[Number(demo)] ?? DEMO[0]);
+    const timers = script.map((s) => setTimeout(() => show(s), s.t));
+    if (demo === null) return () => timers.forEach(clearTimeout);
     let t: ReturnType<typeof setTimeout>;
     ask.current = (text, keep) => {
       clearTimeout(t);
@@ -91,12 +114,12 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       if (!keep) setCards([]);
       if (text === COMPARE) t = setTimeout(() => show(DEMO[5]), 1200);
     };
-    return () => clearTimeout(t);
+    return () => (clearTimeout(t), timers.forEach(clearTimeout));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (demo !== null) return;
+    if (script) return;
     const ac = (audio.current = new AudioContext());
     const gain = ac.createGain();
     const an = ac.createAnalyser();
@@ -136,6 +159,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
     };
     // Stops listening and closes the mic (the browser's mic light goes off) until the shopper taps.
     const pause = (why: string) => {
+      flush();
       next();
       carry = "";
       setGuide(null);
@@ -152,6 +176,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
     };
     const fail = (why: string) => {
       if (dead) return;
+      note({ k: "error", why });
       setLine(why);
       go("error");
     };
@@ -163,7 +188,16 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
     };
 
     let answer = ""; // the whole answer, for its follow-ups
+    let marker: string | null = null; // the answer's card question ([ask:games]): its card shows with the question
+    // The screen follows the voice: a laptop's card shows when the sentence naming it starts, the question's card when
+    // the question starts (the answer's last piece), not during the sentence before it.
+    const show = (n: number) => {
+      const c = cardIds(said.slice(0, n + 1).join(" "));
+      if (c.length) setCards(c);
+      if (marker && done && played === said.length) setGuide(marker);
+    };
     const finish = () => {
+      flush();
       if (asked) live.current.push(asked, { content: plainCodes(said.join(" ")) });
       asked = "";
       // The shopper said goodbye: Kaido has said its own, now it stops.
@@ -182,13 +216,16 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       sources.push(src);
       if (n === 0) {
         const now = performance.now();
-        setTimings((x) => [{ stt: t.heard - t.end, llm: t.tok - t.heard, tts: now - t.tok, gen: ms, total: now - t.end }, ...x].slice(0, 6));
+        const x = { stt: t.heard - t.end, llm: t.tok - t.heard, tts: now - t.tok, gen: ms, total: now - t.end };
+        setTimings((xs) => [x, ...xs].slice(0, 6));
+        note({ k: "timing", ...(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Math.round(v)])) as typeof x) });
       }
       setTimeout(
         () => {
           if (id !== turn) return;
           played = Math.max(played, n + 1);
           setLine(speakable(said[n] ?? ""));
+          show(n);
           if (state !== "talking") go("talking");
         },
         Math.max(0, (when - ac.currentTime) * 1000),
@@ -215,8 +252,10 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
           () => {
             // The voice refused it (Groq's rate limit, the network): the answer shows as text instead, and counts as said.
             if (id !== turn) return;
+            note({ k: "error", why: "voice" });
             played = Math.max(played, n + 1);
             setLine(said.slice(0, n + 1).map(speakable).join(" "));
+            show(n);
             over(id);
           },
         );
@@ -226,6 +265,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
     const own = (text: string) => {
       const id = next();
       asked = answer = "";
+      marker = null;
       setGuide(null);
       said = [];
       played = ended = 0;
@@ -245,6 +285,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       else if (asked) carry = asked;
       asked = "";
       cut = true;
+      note({ k: "cut" });
       next();
       go("listening");
     };
@@ -267,6 +308,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       setPills([]);
       setGuide(null);
       answer = "";
+      marker = null;
       let acc = "",
         buf = "";
       try {
@@ -292,18 +334,18 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
           const [whole, rest] = sentences((buf += value));
           buf = rest;
           whole.forEach((s) => say(id, s));
-          const c = cardIds(acc);
-          if (c.length) setCards(c);
           const g = askOf(acc);
-          if (isCard(g)) setGuide(g);
+          if (isCard(g)) marker = g;
         }
         if (id !== turn) return;
         say(id, buf);
       } catch (e) {
         if (id !== turn) return;
+        note({ k: "error", why: String(e) });
         return own(e === 429 ? "Too many questions at once. Give me a minute." : "Sorry, something broke on my side. Try again in a moment.");
       }
       done = true;
+      show(played - 1); // the question may already be playing
       if (!said.length) go("listening");
       else if (ended === said.length) finish();
     };
@@ -315,6 +357,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
         const { text } = (await res.json()) as { text: string };
         if (id !== turn) return;
         t.heard = performance.now();
+        note({ k: "heard", text });
         const wasCut = cut;
         cut = false;
         // Nothing in it: right after an interruption that's a question for the shopper, otherwise just noise.
@@ -329,6 +372,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
     // Typed or tapped while in voice mode (a card's "Ask about this one").
     ask.current = (text, keep) => {
       if (state === "loading" || state === "error" || state === "paused") return;
+      note({ k: "tap", text });
       if (state === "talking" || state === "thinking") interrupt();
       cut = false;
       next();
@@ -442,6 +486,11 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-label="Voice mode"
+      // For scripts/voice-test.mjs: what the screen is in, and the session's id in the log.
+      data-phase={phase}
+      data-guide={guide ?? ""}
+      data-cards={cards.join(",")}
+      data-sid={rec.current.sid}
       onPointerDown={() => audio.current?.resume()} // Safari starts audio only from a tap
       className="fixed inset-0 z-50 flex flex-col items-center overflow-hidden bg-canvas pb-[max(16px,env(safe-area-inset-bottom))]"
     >
@@ -599,4 +648,8 @@ const DEMO: { phase: Phase; line: string; cards?: number[]; pills?: string[]; gu
   { phase: "listening", line: "What screen size feels right?", guide: "size" },
   { phase: "listening", line: "How smooth should the screen be?", guide: "refresh" },
   { phase: "listening", line: "Anything special about the picture?", guide: "picture" },
+  // 21 to 23: for shoppers who don't know specs (owner, 2026-12-01): a normal week, what the child plays, what matters most.
+  { phase: "listening", line: "No problem. What will it do in a normal week? Pick up to three.", guide: "week" },
+  { phase: "listening", line: "Good to know. Does your child play anything on it?", guide: "kid" },
+  { phase: "listening", line: "Any laptop here does that well. So what matters most to you?", guide: "priority" },
 ];

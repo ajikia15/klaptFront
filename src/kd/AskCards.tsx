@@ -21,7 +21,8 @@ export const USES: { k: Use; label: string; img: string; say: string }[] = [
   { k: "school", label: "School and uni", img: "/3d/school.webp", say: "Coursework and notes, so weight and price matter." },
   { k: "work", label: "Work and coding", img: "/3d/work.webp", say: "Work and code, so the processor and memory matter." },
   { k: "media", label: "Photo and video", img: "/3d/media.webp", say: "Editing leans on graphics and a good screen." },
-  { k: "any", label: "Help me decide", img: "/3d/decide.webp", say: "No problem, let's start with the money." },
+  // Not the money first: what it will do, in everyday words (the week card, owner 2026-12-01).
+  { k: "any", label: "Help me decide", img: "/3d/decide.webp", say: "No problem. What will it do in a normal week? Pick up to three. [ask:week]" },
 ];
 
 export function UseTiles({ onPick }: { onPick: (u: (typeof USES)[number]) => void }) {

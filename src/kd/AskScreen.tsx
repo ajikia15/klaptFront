@@ -201,7 +201,8 @@ export default function AskScreen() {
     if (p === COMPARE && two.length >= 2) push(COMPARE, { content: "Here is where each one wins.", ui: { type: "compare", ids: [two[0], two[1]] } });
     else send(p);
   };
-  const pickUse = (u: (typeof USES)[number]) => push(u.label, { content: `${u.say}\n\nHow much are you comfortable spending?`, ui: { type: "budget" } });
+  const pickUse = (u: (typeof USES)[number]) =>
+    u.k === "any" ? push(u.label, { content: u.say }) : push(u.label, { content: `${u.say}\n\nHow much are you comfortable spending?`, ui: { type: "budget" } });
   const askAbout = (l: LaptopT) => send(`Tell me more about the ${l.title}`, { type: "laptop", id: l.id });
 
   return (

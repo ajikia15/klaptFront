@@ -71,24 +71,45 @@ assert.equal(JSON.parse((await one("SELECT messages FROM chat WHERE id = ?", cid
 const first = (await all("SELECT messages FROM chat")).map((r) => JSON.parse(r.messages)[0].content);
 assert.ok(first.every((c) => !c.includes("555")));
 
-// Spoken names: short, and still tell similar models apart (the real stock, 2026-11-29).
+// Spoken names: as little as tells it apart from the laptops in play (the real stock, 2026-11-29, plus two TUFs).
 const shop = [
   [73, "Acer Nitro 5 (2022)", "Acer", "Nitro 5"], [74, "Acer Nitro 5 RTX 3070 Ti 2K", "Acer", "Nitro 5"],
-  [75, "Acer Nitro V 15 i7", "Acer", "Nitro V 15"], [79, "Acer Predator Helios Neo 16", "Acer", "Predator Helios Neo 16"],
-  [78, "Acer Predator Helios 16 RTX 4060", "Acer", "Predator Helios 16"], [82, "Asus ROG Zephyrus G14 (2022)", "Asus", "ROG Zephyrus G14"],
-  [83, "Gigabyte Aorus 5 RTX 3070", "Gigabyte", "Aorus 5"], [84, "Gigabyte Aorus 5 SE4 360Hz", "Gigabyte", "Aorus 5 SE4"],
+  [75, "Acer Nitro V 15 i7", "Acer", "Nitro V 15"], [82, "Asus ROG Zephyrus G14 (2022)", "Asus", "ROG Zephyrus G14"],
+  [90, "Asus TUF Gaming F15", "Asus", "TUF Gaming F15"], [91, "Asus TUF Gaming F16", "Asus", "TUF Gaming F16"],
   [86, "Lenovo Legion 5 RTX 3050 Ti", "Lenovo", "Legion 5"], [87, "Lenovo Legion 5 Pro RTX 3070 Ti", "Lenovo", "Legion 5 Pro"],
   [88, "Lenovo Legion Slim 5 16", "Lenovo", "Legion Slim 5 16"], [89, "Lenovo Legion Slim 5 14 OLED", "Lenovo", "Legion Slim 5 14"],
-  [94, "MSI GF63 Thin RTX 4050", "MSI", "GF63 Thin"], [95, "MSI Katana GF66", "MSI", "Katana GF66"], [96, "MSI Katana 15 RTX 4060", "MSI", "Katana 15"],
-  [98, "Lenovo ThinkPad E15 Gen 2", "Lenovo", "ThinkPad E15 Gen 2"], [100, "Lenovo ThinkPad X380 Yoga", "Lenovo", "ThinkPad X380 Yoga"],
+  [94, "MSI GF63 Thin RTX 4050", "MSI", "GF63 Thin"], [96, "MSI Katana 15 RTX 4060", "MSI", "Katana 15"],
 ].map(([id, title, brand, model]) => ({ id, title, brand, model }) as Pick<LaptopT, "id" | "title" | "brand" | "model">);
-const said = C.spokenNames(shop);
-assert.deepEqual(
-  [73, 74, 75, 79, 78, 82, 83, 84, 86, 87, 88, 89, 94, 95, 96, 98, 100].map((id) => said.get(id)),
-  ["Acer Nitro 5 2022", "Acer Nitro 5 RTX 3070 Ti", "Acer Nitro V 15", "Acer Predator Helios Neo 16", "Acer Predator Helios 16", "Asus ROG Zephyrus G14",
-    "Gigabyte Aorus 5", "Gigabyte Aorus 5 SE4", "Lenovo Legion 5", "Lenovo Legion 5 Pro", "Lenovo Legion Slim 5 16", "Lenovo Legion Slim 5 14",
-    "MSI GF63", "MSI Katana GF66", "MSI Katana 15", "Lenovo ThinkPad E15", "Lenovo ThinkPad X380"],
-);
-assert.equal(new Set(said.values()).size, shop.length); // every name tells its laptop apart
+const by = new Map(shop.map((l) => [l.id, l]));
+const call = (id: number, others: number[], named?: Map<number, string>) => C.spokenName(by.get(id)!, others.map((x) => by.get(x)!), named);
+assert.equal(call(90, []), "Asus"); // alone: "this Asus"
+assert.equal(call(90, [94]), "Asus"); // another brand in play
+assert.equal(call(90, [82]), "Asus TUF");
+assert.equal(call(90, [91]), "Asus TUF F15"); // no "Gaming"
+assert.equal(call(91, [90], new Map([[90, "Asus TUF F15"]])), "F16"); // the F15 was just named: only what differs
+assert.equal(call(91, [90], new Map([[90, "Asus"]])), "Asus TUF F16"); // the F15 was only "the Asus": say it whole
+assert.equal(call(73, [74]), "Acer Nitro 5 2022"); // twins: what the title says next
+assert.equal(call(74, [73], new Map([[73, "Acer Nitro 5 2022"]])), "RTX 3070 Ti"); // the other twin: only what differs
+assert.equal(call(86, [87]), "Lenovo Legion 5");
+assert.equal(call(87, [86], new Map([[86, "Lenovo Legion 5"]])), "Pro");
+assert.equal(call(88, [89], new Map([[89, "Lenovo Legion Slim 5 14"]])), "Lenovo Legion Slim 5 16"); // never "the 16"
+assert.equal(call(94, [96]), "MSI GF63");
 
+// In the stream: names follow what's in play (the page's laptop, the last cards) and what this answer named.
+const req2 = await C.buildRequest([{ role: "user", content: "x" }], `${await C.pageFor({ type: "laptop", id: 1 })}\n\n${C.VOICE}`);
+const voice = async (s: string) => {
+  let o = "";
+  const r = new ReadableStream<string>({ start: (c) => (c.enqueue(s), c.close()) }).pipeThrough(C.vetCodes(req2, 3, true)).getReader();
+  for (let x; !(x = await r.read()).done; ) o += x.value;
+  return o;
+};
+// Every test laptop is brand B, model "m", like the page's laptop 1: twins, so each is called by its title.
+assert.equal(await voice("The [l:2] or the [l:4]."), "The [l:2|B] or the [l:4|D].");
+assert.equal(await voice("Or the [l:2|Bee fake], or [l:99|x]."), "Or the [l:2|B], or ."); // a name the model wrote is replaced, an unknown id dropped
+// Voice text leaves a sentence at a time (2.5 isn't an end), so a name sees its sentence's laptops.
+const pieces: string[] = [];
+const rd = new ReadableStream<string>({ start: (c) => (["Sure. It's 2.5", " kg, the [l:", "2] beats", " the [l:4]! Yes"].forEach((x) => c.enqueue(x)), c.close()) })
+  .pipeThrough(C.vetCodes(req2, 3, true)).getReader();
+for (let x; !(x = await rd.read()).done; ) pieces.push(x.value);
+assert.deepEqual(pieces, ["Sure.", " It's 2.5 kg, the [l:2|B] beats the [l:4|D]!", " Yes"]);
 console.log("chat.check ok");

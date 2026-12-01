@@ -81,3 +81,55 @@ export const heard = (segments: Segment[], prompt: string) =>
     .map((g) => g.text.trim())
     .join(" ")
     .trim();
+
+// A voice session's log (VoiceMode → /api/voice/log), `t` ms since voice mode opened. A screen line is what the screen
+// showed from then on; the rest is what happened: heard (Whisper's words, "" for noise), tap (tapped or typed),
+// cut (the shopper talked over Kaido), timing (ms to text, first word, first sound, total), error.
+export type Screen = { phase: string; line: string; cards: number[]; guide: string | null; compare: [number, number] | null; pills: string[] };
+export type Note =
+  | ({ k: "screen" } & Screen)
+  | { k: "heard" | "tap"; text: string }
+  | { k: "cut" }
+  | { k: "timing"; stt: number; llm: number; tts: number; gen: number; total: number }
+  | { k: "error"; why: string };
+export type Ev = Note & { t: number };
+// The browser id (localStorage "chat-device") scripts/voice-test.mjs runs as: its chats and sessions read as tests.
+export const TESTER = "7e57e57e-7e57-4e57-8e57-7e57e57e57e5";
+
+// The replay's screens: a quiet stretch longer than GAP is cut to GAP (norchi's admin replay does the same).
+export const GAP = 2500;
+export const screens = (ev: Ev[]) => {
+  let cut = 0;
+  let prev = 0;
+  return ev.flatMap((e) => {
+    if (e.k !== "screen") return [];
+    cut += Math.max(0, e.t - prev - GAP);
+    prev = e.t;
+    return [{ ...e, t: e.t - cut }];
+  });
+};
+
+// The log as lines to read (the admin page, scripts/chats.mjs): what happened, and only what changed on screen.
+const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+export function transcript(ev: Ev[]) {
+  const out: { at: string; who: string; text: string }[] = [];
+  let said = "", cards = "", guide: string | null = null;
+  for (const e of ev) {
+    const at = (who: string, text: string) => out.push({ at: clock(e.t), who, text });
+    if (e.k === "heard") at("Shopper said", e.text || "(nothing: noise)");
+    else if (e.k === "tap") at("Shopper tapped", e.text);
+    else if (e.k === "cut") at("", "Shopper talked over Kaido");
+    else if (e.k === "error") at("Error", e.why);
+    else if (e.k === "timing") at("", `First sound ${e.total} ms after they stopped (to text ${e.stt}, first word ${e.llm}, voice ${e.tts})`);
+    else if (e.k === "screen") {
+      if (e.phase === "talking" && e.line && e.line !== said) at("Kaido", (said = e.line));
+      if (e.phase === "paused" || e.phase === "error") at("", e.line);
+      const c = e.cards.join(", ");
+      if (c && c !== cards) at("Cards", e.cards.map((id) => `#${id}`).join(", "));
+      cards = c;
+      if (e.guide && e.guide !== guide) at("Card", e.guide);
+      guide = e.guide;
+    }
+  }
+  return out;
+}

@@ -4,25 +4,28 @@
 import { useState } from "react";
 import {
   Activity, Armchair, Backpack, BadgeCheck, BatteryLow, Box, Boxes, Camera, Car, Check, CircleSlash, Clapperboard, Code, Crosshair, Film,
-  Focus, Gamepad2, Gauge, Gift, HardDrive, Hourglass, Laptop, Maximize2, Monitor, Music, NotebookPen, Palette, PenTool, Radio, Ruler, Scale,
-  School, Sheet, Shuffle, Smartphone, Snail, Sparkles, Sun, Swords, Tag, TrendingUp, Weight, type LucideIcon,
+  Feather, FileText, Focus, Gamepad2, Gauge, Gift, Globe, HardDrive, Hourglass, Laptop, Maximize2, Monitor, Music, NotebookPen, Palette, PenTool,
+  Radio, Ruler, Scale, School, Sheet, ShieldCheck, Shuffle, Smartphone, Snail, Sparkles, Sun, Swords, Tag, TrendingUp, Trophy, Tv, Video, Weight, Zap,
+  type LucideIcon,
 } from "lucide-react";
 import type { Brief } from "./brief";
 
 // photo: a real laptop from the shop and its screen size, drawn at its true size next to the others (the size card).
 type Option = { Icon: LucideIcon; icon?: number; label: string; sub?: string; say: string; set?: Partial<Brief>; photo?: { img: string; inch: number } };
 export type Choices = {
-  layout: "rows" | "grid" | "multi" | "photos"; // rows: up to 5, one per line; grid: two columns for longer lists; multi: up to two, then Done; photos: three real laptops side by side
+  layout: "rows" | "grid" | "photos"; // rows: up to 5, one per line; grid: two columns for longer lists; photos: three real laptops side by side
+  multi?: { max: number; lead: string }; // pick up to `max`, then Done sends `lead` + the picks ("What bothers me: it's slow and …")
   options: Option[];
   exit: { label: string; say: string; set?: Partial<Brief> }; // "Not sure": the middle answer, never asked again
-  extra?: { label: string; say: string; set: Partial<Brief> }; // an add-on switch ("And some games after class")
+  extra?: { label: string; sub?: string; Icon?: LucideIcon; say: string; set: Partial<Brief> }; // an add-on switch ("And some games after class")
 };
+const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]);
 
 export const CHOICES: Record<string, Choices> = {
   games: {
     layout: "rows",
     options: [
-      { Icon: Crosshair, label: "Valorant, CS2, Fortnite", sub: "Also LoL, Dota 2, Minecraft, EA FC", say: "I play games like Valorant, CS2 and Fortnite.", set: { games: "light" } },
+      { Icon: Crosshair, label: "Valorant, CS2, Fortnite", sub: "Also LoL, Dota 2, Minecraft, Roblox, EA FC", say: "I play games like Valorant, CS2 and Fortnite.", set: { games: "light" } },
       { Icon: Car, label: "GTA V, Warzone, Apex", sub: "Also PUBG, Rust, Genshin Impact", say: "I play games like GTA V, Warzone and Apex.", set: { games: "mid" } },
       { Icon: Swords, label: "Cyberpunk, Elden Ring, the big new ones", sub: "Also Baldur's Gate 3, Hogwarts Legacy", say: "I want to play big new games like Cyberpunk and Elden Ring.", set: { games: "heavy" } },
     ],
@@ -83,7 +86,8 @@ export const CHOICES: Record<string, Choices> = {
     exit: { label: "Not sure", say: "Not sure.", set: { field: "video" } },
   },
   now: {
-    layout: "multi",
+    layout: "rows",
+    multi: { max: 2, lead: "What bothers me:" },
     options: [
       { Icon: Snail, label: "It's slow", say: "it's slow" },
       { Icon: BatteryLow, label: "The battery dies fast", say: "the battery dies fast", set: { carry: "daily" } },
@@ -94,6 +98,43 @@ export const CHOICES: Record<string, Choices> = {
       { Icon: Hourglass, label: "Nothing, it's just old", say: "nothing, it's just old" },
     ],
     exit: { label: "I don't have one", say: "I don't have a laptop now." },
+  },
+  // For someone who doesn't know specs ("Help me decide"): what it will do, in everyday words, up to three (owner, 2026-12-01).
+  week: {
+    layout: "grid",
+    multi: { max: 3, lead: "In a normal week:" },
+    options: [
+      { Icon: Globe, label: "Browsing and YouTube", sub: "Shopping, news, social", say: "browsing and YouTube", set: { field: "office" } },
+      { Icon: Tv, label: "Films and series", sub: "Netflix, a big screen", say: "films and series", set: { field: "office" } },
+      { Icon: Video, label: "Video calls", sub: "Zoom, Teams, Meet", say: "video calls", set: { field: "office" } },
+      { Icon: FileText, label: "School or office work", sub: "Word, Excel, slides", say: "school or office work", set: { field: "office" } },
+      { Icon: Gamepad2, label: "Games", sub: "Any, even now and then", say: "some games", set: { also: "game" } },
+      { Icon: Camera, label: "Photos and videos", sub: "Editing, not just watching", say: "editing photos and videos", set: { field: "video" } },
+      { Icon: Code, label: "Learning to code", sub: "Or a programming job", say: "learning to code", set: { field: "code" } },
+    ],
+    exit: { label: "I'm not sure", say: "I'm not sure what I'll do with it." },
+  },
+  // A parent or relative: they know the game's name, not what it needs (owner, 2026-12-01). Roblox and Minecraft run on any laptop.
+  kid: {
+    layout: "rows",
+    options: [
+      { Icon: Boxes, label: "Roblox or Minecraft", sub: "Also Fortnite, Among Us, Stumble Guys", say: "They play Roblox and Minecraft.", set: { games: "kids" } },
+      { Icon: Trophy, label: "EA FC, GTA or Call of Duty", sub: "The bigger games teenagers play", say: "They play EA FC, GTA or Call of Duty.", set: { games: "mid" } },
+      { Icon: FileText, label: "No games, just school", sub: "Homework, lessons online, YouTube", say: "No games, just school.", set: { field: "office" } },
+    ],
+    extra: { label: "They'll carry it to school", sub: "Lighter, and a smaller screen", Icon: Backpack, say: " They'll carry it to school.", set: { carry: "daily" } },
+    exit: { label: "I don't know what they play", say: "I don't know what they play.", set: { games: "kids" } },
+  },
+  // What matters most, when the use doesn't decide the laptop (browsing, office, school without games).
+  priority: {
+    layout: "grid",
+    options: [
+      { Icon: Tag, label: "Spend as little as I can", sub: "The cheapest that does the job", say: "Spend as little as I can.", set: { priority: "price" } },
+      { Icon: ShieldCheck, label: "Last for years", sub: "A bit more now, fine for longer", say: "It should last for years.", set: { priority: "years" } },
+      { Icon: Feather, label: "Easy to carry", sub: "Light, fits in a backpack", say: "Easy to carry.", set: { carry: "daily" } },
+      { Icon: Zap, label: "Never slow", sub: "Many tabs and apps at once", say: "It should never feel slow.", set: { priority: "fast" } },
+    ],
+    exit: { label: "A good balance", say: "A good balance of everything." },
   },
   condition: {
     layout: "rows",
@@ -153,7 +194,7 @@ export function answerOf(key: string, text: string): Partial<Brief> {
   const hit = (say: string) => t.startsWith(say.trim().toLowerCase().replace(/\.$/, ""));
   const o = [...c.options, c.exit].find((x) => hit(x.say));
   const extra = c.extra && t.includes(c.extra.say.trim().toLowerCase().replace(/\.$/, "")) ? c.extra.set : {};
-  if (c.layout === "multi") return Object.assign({}, ...c.options.filter((x) => t.includes(x.say.toLowerCase())).map((x) => x.set ?? {}));
+  if (c.multi) return Object.assign({}, ...c.options.filter((x) => t.includes(x.say.toLowerCase())).map((x) => x.set ?? {}));
   return { ...(o?.set ?? {}), ...extra };
 }
 
@@ -164,7 +205,8 @@ const Mark = ({ Icon, size = 19 }: { Icon: LucideIcon; size?: number }) => (
 );
 
 export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string, brief: Partial<Brief>) => void }) {
-  const [on, setOn] = useState<Option[]>([]); // multi: what's picked, two at most
+  const [on, setOn] = useState<Option[]>([]); // multi: what's picked, `multi.max` at most
+  const toggle = (o: Option) => setOn((p) => (p.includes(o) ? p.filter((x) => x !== o) : [...p, o].slice(-set.multi!.max)));
   const [extra, setExtra] = useState(false);
   const pick = (o: { say: string; set?: Partial<Brief> }) =>
     extra && set.extra ? onPick(o.say + set.extra.say, { ...o.set, ...set.extra.set }) : onPick(o.say, o.set ?? {});
@@ -186,9 +228,21 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
         </div>
       ) : set.layout === "grid" ? (
         <div className="grid grid-cols-2 gap-2">
-          {set.options.map((o) => (
-            <button key={o.label} type="button" onClick={() => pick(o)} className="flex flex-col items-start gap-2 rounded-[22px] bg-white p-3 text-left transition active:scale-[.97]">
+          {set.options.map((o, i) => (
+            <button
+              key={o.label}
+              type="button"
+              aria-pressed={set.multi ? on.includes(o) : undefined}
+              onClick={() => (set.multi ? toggle(o) : pick(o))}
+              // An odd last tile takes the whole row.
+              className={`relative flex flex-col items-start gap-2 rounded-[22px] bg-white p-3 text-left transition active:scale-[.97] ${on.includes(o) ? "shadow-[inset_0_0_0_2px_#111]" : ""} ${i === set.options.length - 1 && i % 2 === 0 ? "col-span-2" : ""}`}
+            >
               <Mark Icon={o.Icon} size={o.icon} />
+              {on.includes(o) && (
+                <span className="absolute top-3 right-3 grid size-[22px] place-items-center rounded-full bg-ink text-white">
+                  <Check size={13} strokeWidth={2.6} />
+                </span>
+              )}
               <span>
                 <b className="block text-[15px] leading-tight font-medium">{o.label}</b>
                 {o.sub && <span className="mt-0.5 block text-[13px] leading-snug text-[#6b6b70]">{o.sub}</span>}
@@ -203,8 +257,8 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
             <button
               key={o.label}
               type="button"
-              aria-pressed={set.layout === "multi" ? picked : undefined}
-              onClick={() => (set.layout === "multi" ? setOn((p) => (picked ? p.filter((x) => x !== o) : [...p, o].slice(-2))) : pick(o))}
+              aria-pressed={set.multi ? picked : undefined}
+              onClick={() => (set.multi ? toggle(o) : pick(o))}
               className={`${row} ${picked ? "shadow-[inset_0_0_0_2px_#111]" : ""}`}
             >
               <Mark Icon={o.Icon} size={o.icon} />
@@ -220,8 +274,11 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
       {set.extra && (
         <button type="button" role="switch" aria-checked={extra} onClick={() => setExtra((x) => !x)} className={`${row} justify-between`}>
           <span className="flex items-center gap-3">
-            <Mark Icon={Gamepad2} />
-            <b className="text-[16px] font-medium">{set.extra.label}</b>
+            <Mark Icon={set.extra.Icon ?? Gamepad2} />
+            <span>
+              <b className="block text-[16px] leading-tight font-medium">{set.extra.label}</b>
+              {set.extra.sub && <span className="mt-0.5 block text-[13px] text-[#6b6b70]">{set.extra.sub}</span>}
+            </span>
           </span>
           <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${extra ? "bg-ink" : "bg-[#d9d9dc]"}`}>
             <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${extra ? "left-[18px]" : "left-0.5"}`} />
@@ -229,14 +286,18 @@ export function ChoiceCard({ set, onPick }: { set: Choices; onPick: (say: string
         </button>
       )}
       <div className="flex items-center justify-center gap-2 pt-1">
-        {set.layout === "multi" && (
+        {set.multi && (
           <button
             type="button"
             disabled={!on.length}
-            onClick={() => onPick(`What bothers me: ${on.map((o) => o.say).join(" and ")}.`, Object.assign({}, ...on.map((o) => o.set ?? {})))}
+            // In the options' order, so the stronger need's brief wins (coding over browsing).
+            onClick={() => {
+              const picked = set.options.filter((o) => on.includes(o));
+              onPick(`${set.multi!.lead} ${list(picked.map((o) => o.say))}.`, Object.assign({}, ...picked.map((o) => o.set ?? {})));
+            }}
             className="h-11 rounded-full bg-ink px-6 text-[15px] font-medium text-white transition active:scale-95 disabled:opacity-40"
           >
-            Done
+            {on.length ? `Done, ${on.length} picked` : "Done"}
           </button>
         )}
         <button type="button" onClick={() => onPick(set.exit.say, set.exit.set ?? {})} className="h-11 rounded-full px-4 text-[15px] font-medium text-[#55555a] underline-offset-4 hover:underline">

@@ -257,6 +257,21 @@ Markers follow the existing pattern: hidden code in the model's reply, vetted on
 - **Marker:** `[ask:stretch]`
 - **Follow-ups:** results.
 
+### Branches 11 to 13: for shoppers who don't know specs (owner, 2026-12-01)
+
+Designs: the "Kaido consult cards" canvas (claude.ai artifact 3feACg67U7hfADEoz9YTCY). Research: Microsoft's PC finder opens with
+what you'll do in plain words; Intel's retail guidance and parent buying guides (Currys, Today's Parent) say gauge the
+person's technical level, ask what the computer must do, and for a child check what the school and the child need.
+
+| # | Branch | Marker | When | Options (brief) |
+|---|---|---|---|---|
+| 11 | A normal week | `[ask:week]` | "Help me decide", or they don't know what they need | up to 3 of: browsing and YouTube, films and series, video calls, school or office work (field office), games (also game), editing photos and videos (field video), learning to code (field code); exit "I'm not sure" |
+| 12 | What the child plays | `[ask:kid]` | it's for a child or teenager | Roblox or Minecraft (games kids: any laptop runs them, a graphics card is a plus), EA FC / GTA / Call of Duty (games mid), no games, just school (field office); switch "They'll carry it to school" (carry daily); exit "I don't know what they play" (games kids) |
+| 13 | What matters most | `[ask:priority]` | the use doesn't decide the laptop (browsing, office, school without games) | spend as little as I can (priority price), last for years (years: 16 GB, 2022+), easy to carry (carry daily), never slow (fast: 16 GB); exit "A good balance" |
+
+"Help me decide" in the text chat now posts the week card instead of the budget card. The multi-pick card is now `multi: { max, lead }`
+on any layout (`now`: 2 rows, "What bothers me:"; `week`: 3 in a grid, "In a normal week:"). Roblox is listed on the games card too.
+
 ## 4. The tree
 
 ```

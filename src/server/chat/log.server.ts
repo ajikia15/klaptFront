@@ -42,6 +42,7 @@ export async function saveTurn(cid: string, page: string, messages: Turn[], answ
       const cut = new Date(Date.now() - 30 * DAY).toISOString();
       await run("DELETE FROM chat WHERE updatedAt < ?", cut);
       await run("DELETE FROM chat_feedback WHERE at < ?", cut);
+      await run("DELETE FROM voice_log WHERE at < ?", cut);
     }
   } catch {
     // Logging never breaks the chat.

@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types src/kd/voice/speech.check.ts
 import assert from "node:assert/strict";
-import { fit, followUps, heard, plainCodes, sentences, speakable, wav } from "./speech.ts";
+import { GAP, fit, followUps, heard, plainCodes, screens, sentences, speakable, transcript, wav } from "./speech.ts";
 
 assert.equal(speakable("The [l:3|Lenovo Legion 5] is 2,500 ₾. **Light** too.\n[f:Anything lighter?|Compare]"), "The Lenovo Legion 5 is 2,500 lari. Light too.");
 assert.equal(speakable("Or the [l:4], if you game. [Gaming|Study]"), "Or the, if you game."); // a bare code or a stray bracket is never read
@@ -27,4 +27,17 @@ const seg = (text: string, no_speech_prob = 0.01, avg_logprob = -0.2) => ({ text
 const prompt = "Kaido laptop shop. ThinkPad, Legion, RTX 4060.";
 assert.equal(heard([seg(" I need a laptop for university.")], prompt), "I need a laptop for university.");
 assert.equal(heard([seg(" Thank you."), seg(" hmm", 0.95), seg(" Kaido laptop shop.")], prompt), ""); // phantom, no speech, prompt read back
+
+// Replay: only screens, a long quiet cut to GAP.
+const sc = (t: number, line: string) => ({ t, k: "screen" as const, phase: "talking", line, cards: [] as number[], guide: null as string | null, compare: null, pills: [] as string[] });
+const r = screens([sc(0, "a"), { t: 10, k: "heard", text: "hi" }, sc(500, "b"), sc(60_500, "c"), sc(61_000, "d")]);
+assert.deepEqual(r.map((x) => [x.t, x.line]), [[0, "a"], [500, "b"], [500 + GAP, "c"], [1000 + GAP, "d"]]);
+const tr = transcript([
+  { t: 0, k: "heard", text: "a gaming laptop" },
+  { ...sc(1200, "Two good fits."), cards: [73] },
+  { ...sc(1900, "Two good fits."), cards: [73] }, // nothing new: no line
+  { t: 2000, k: "cut" },
+  { ...sc(65_000, "Which games?"), phase: "listening", guide: "games", cards: [73] },
+]);
+assert.deepEqual(tr.map((l) => `${l.at} ${l.who}: ${l.text}`), ["0:00 Shopper said: a gaming laptop", "0:01 Kaido: Two good fits.", "0:01 Cards: #73", "0:02 : Shopper talked over Kaido", "1:05 Card: games"]);
 console.log("speech.check ok");
