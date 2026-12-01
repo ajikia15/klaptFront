@@ -6,7 +6,7 @@
 //   Chromium through an injected mic: Silero VAD, Groq Whisper, the model, Groq Orpheus, and checks what only plays out
 //   in sound: time to first sound, cards in step with the voice, the voice not failing, barge-ins. Shopper lines are
 //   spoken by espeak-ng (else the app's /api/voice/say); Kaido speaks with Groq Orpheus only while the admin's "Groq
-//   voice" switch is on (free key: 100 a day), else with the browser's voice (headless Chromium has none: text only).
+//   voice" switch is on (free key: 100 a day); off, answers show as text with no sound. Turn it on to test the voice.
 //   Synthetic speech says little about how well real people are heard: the session logs answer that.
 // Both run as the TESTER device, so the logs mark them TEST.
 //

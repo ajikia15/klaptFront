@@ -43,7 +43,7 @@ type Props = {
   ctx?: ChatCtx;
   onClose: () => void;
   replay?: (Partial<Screen> & { t: number })[]; // a logged session's screens: no mic, no voice, nothing logged
-  groq?: boolean; // Kaido speaks with Groq Orpheus (the admin's switch, for demos); else the browser's own free voice
+  groq?: boolean; // Kaido speaks with Groq Orpheus (the admin's switch, for demos); else no sound, the answer shows as text
 };
 
 export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq = false }: Props) {
@@ -122,7 +122,6 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
   useEffect(() => {
     if (script) return;
     const ac = (audio.current = new AudioContext());
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices(); // Chrome loads its voice list on first ask
     const gain = ac.createGain();
     const an = ac.createAnalyser();
     an.fftSize = 1024;
@@ -183,7 +182,6 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
       go("error");
     };
     const next = () => {
-      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); // the browser's voice, if it was talking
       abort.abort();
       abort = new AbortController();
       chain = Promise.resolve();
@@ -224,10 +222,11 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
       show(n);
       if (state !== "talking") go("talking");
     };
-    // No voice for piece n (Groq's rate limit, the network, no browser voice): it shows as text and counts as said.
-    const unsaid = (id: number, n: number) => {
+    // No voice for piece n: it shows as text and counts as said. `failed`: Groq refused (its rate limit, the network);
+    // otherwise the Groq voice is switched off (no sound at all, owner 2026-12-02).
+    const unsaid = (id: number, n: number, failed = true) => {
       if (id !== turn) return;
-      note({ k: "error", why: "voice" });
+      if (failed) note({ k: "error", why: "voice" });
       played = Math.max(played, n + 1);
       setLine(said.slice(0, n + 1).map(speakable).join(" "));
       show(n);
@@ -254,21 +253,9 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
         const text = speakable(piece);
         if (!text) continue;
         const n = said.push(piece) - 1;
-        // Groq off (the admin's switch): the browser's own voice, free. It queues pieces in order by itself. No levels for
-        // the orb and no ducking under the shopper's voice; Groq is for demos.
+        // Groq voice off (the admin's switch): no sound, the answer shows as text. Nothing spends Groq's voice quota.
         if (!live.current.groq) {
-          // No voices installed (some Linux browsers): it would never start or end, so the answer shows as text.
-          if (typeof speechSynthesis === "undefined" || !speechSynthesis.getVoices().length) {
-            chain = chain.then(() => unsaid(id, n));
-            continue;
-          }
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = "en-US";
-          const t1 = performance.now();
-          u.onstart = () => (n === 0 && id === turn && clock(performance.now() - t1), starts(id, n));
-          u.onend = () => over(id);
-          u.onerror = (e) => (e.error === "interrupted" || e.error === "canceled" ? undefined : unsaid(id, n));
-          speechSynthesis.speak(u);
+          chain = chain.then(() => unsaid(id, n, false));
           continue;
         }
         const t0 = performance.now();
@@ -472,7 +459,6 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
       abort.abort();
       vad?.destroy();
       stream?.getTracks().forEach((tr) => tr.stop());
-      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
       ac.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once; `demo` never changes

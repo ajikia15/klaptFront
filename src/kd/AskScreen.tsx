@@ -63,7 +63,7 @@ function briefOf(msgs: Msg[]): Brief {
 }
 
 // The Groq voice switch, top centre of /ask, for the admin only (where the orb skin switcher was): Groq's voice spends a
-// small free quota, so it's on just for a demo. Off, voice mode still works and Kaido speaks with the browser's own voice.
+// small free quota, so it's on just for a demo. Off, voice mode still hears and answers, as text, with no sound at all.
 function VoiceSwitch({ on }: { on: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -76,7 +76,7 @@ function VoiceSwitch({ on }: { on: boolean }) {
     <div role="group" aria-label="Kaido's voice" className="fixed top-5 left-1/2 z-[9999] flex -translate-x-1/2 gap-0.5 rounded-full bg-[#18181b] p-[3px] text-[13px] font-bold shadow-[0_4px_16px_#0003]">
       {[false, true].map((v) => (
         <button key={String(v)} type="button" aria-pressed={on === v} disabled={busy} onClick={() => set(v)} className={`rounded-full px-3 py-1.5 transition-colors ${on === v ? "bg-white text-[#18181b]" : "text-white"}`}>
-          {v ? "Groq voice" : "Browser voice"}
+          {v ? "Groq voice" : "Silent"}
         </button>
       ))}
     </div>
@@ -116,7 +116,7 @@ export default function AskScreen() {
   const [away, setAway] = useState(false); // the reader scrolled up: the down button shows
   const [used, setUsed] = useState(false); // the field was used: on phones the AI line gives its room back
   const [voice, setVoice] = useState(false);
-  // Which voice Kaido speaks with: Groq's when the admin has it on (a demo), else the browser's own.
+  // Whether Kaido speaks: with Groq's voice when the admin has it on (a demo), else silently, as text.
   const voiceOn = useQuery({ queryKey: ["voice-on"], queryFn: () => getVoiceOn(), staleTime: 60_000 }).data;
   const admin = useRouteContext({ from: "__root__", select: (c) => !!c.user?.admin });
   const root = useRef<HTMLDivElement>(null);
