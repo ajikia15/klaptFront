@@ -43,9 +43,10 @@ type Props = {
   ctx?: ChatCtx;
   onClose: () => void;
   replay?: (Partial<Screen> & { t: number })[]; // a logged session's screens: no mic, no voice, nothing logged
+  groq?: boolean; // Kaido speaks with Groq Orpheus (the admin's switch, for demos); else the browser's own free voice
 };
 
-export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Props) {
+export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq = false }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [line, setLine] = useState("");
   const [cards, setCards] = useState<number[]>([]);
@@ -62,8 +63,8 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
   const [orb] = useState(() => Math.round(Math.min(300, innerWidth * 0.72, innerHeight * 0.36)));
   const debug = !replay && (import.meta.env.DEV || location.search.includes("timings"));
   // Latest props for the engine, which is set up once.
-  const live = useRef({ msgs, push, ids, ctx });
-  live.current = { msgs, push, ids, ctx };
+  const live = useRef({ msgs, push, ids, ctx, groq });
+  live.current = { msgs, push, ids, ctx, groq };
   const ask = useRef<(text: string, keep?: boolean) => void>(() => {});
   // ?demo=N (dev): one scripted moment of a turn, no mic, Groq or Gemini; for screenshots and design rounds.
   const demo = useRef(import.meta.env.DEV ? new URLSearchParams(location.search).get("demo") : null).current;
@@ -121,6 +122,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
   useEffect(() => {
     if (script) return;
     const ac = (audio.current = new AudioContext());
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices(); // Chrome loads its voice list on first ask
     const gain = ac.createGain();
     const an = ac.createAnalyser();
     an.fftSize = 1024;
@@ -181,6 +183,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
       go("error");
     };
     const next = () => {
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel(); // the browser's voice, if it was talking
       abort.abort();
       abort = new AbortController();
       chain = Promise.resolve();
@@ -206,6 +209,30 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
       go("listening");
     };
     const over = (id: number) => id === turn && ++ended === said.length && done && finish();
+    // The first sound of an answer: how long each stage took.
+    const clock = (ms: number) => {
+      const now = performance.now();
+      const x = { stt: t.heard - t.end, llm: t.tok - t.heard, tts: now - t.tok, gen: ms, total: now - t.end };
+      setTimings((xs) => [x, ...xs].slice(0, 6));
+      note({ k: "timing", ...(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Math.round(v)])) as typeof x) });
+    };
+    // Piece n starts playing: its words on screen, and its cards.
+    const starts = (id: number, n: number) => {
+      if (id !== turn) return;
+      played = Math.max(played, n + 1);
+      setLine(speakable(said[n] ?? ""));
+      show(n);
+      if (state !== "talking") go("talking");
+    };
+    // No voice for piece n (Groq's rate limit, the network, no browser voice): it shows as text and counts as said.
+    const unsaid = (id: number, n: number) => {
+      if (id !== turn) return;
+      note({ k: "error", why: "voice" });
+      played = Math.max(played, n + 1);
+      setLine(said.slice(0, n + 1).map(speakable).join(" "));
+      show(n);
+      over(id);
+    };
     const play = (id: number, n: number, b: AudioBuffer, ms: number) => {
       const src = ac.createBufferSource();
       src.buffer = b;
@@ -214,22 +241,8 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
       at = when + b.duration;
       src.start(when);
       sources.push(src);
-      if (n === 0) {
-        const now = performance.now();
-        const x = { stt: t.heard - t.end, llm: t.tok - t.heard, tts: now - t.tok, gen: ms, total: now - t.end };
-        setTimings((xs) => [x, ...xs].slice(0, 6));
-        note({ k: "timing", ...(Object.fromEntries(Object.entries(x).map(([k, v]) => [k, Math.round(v)])) as typeof x) });
-      }
-      setTimeout(
-        () => {
-          if (id !== turn) return;
-          played = Math.max(played, n + 1);
-          setLine(speakable(said[n] ?? ""));
-          show(n);
-          if (state !== "talking") go("talking");
-        },
-        Math.max(0, (when - ac.currentTime) * 1000),
-      );
+      if (n === 0) clock(ms);
+      setTimeout(() => starts(id, n), Math.max(0, (when - ac.currentTime) * 1000));
       src.onended = () => {
         sources = sources.filter((s) => s !== src);
         over(id);
@@ -241,6 +254,23 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
         const text = speakable(piece);
         if (!text) continue;
         const n = said.push(piece) - 1;
+        // Groq off (the admin's switch): the browser's own voice, free. It queues pieces in order by itself. No levels for
+        // the orb and no ducking under the shopper's voice; Groq is for demos.
+        if (!live.current.groq) {
+          // No voices installed (some Linux browsers): it would never start or end, so the answer shows as text.
+          if (typeof speechSynthesis === "undefined" || !speechSynthesis.getVoices().length) {
+            chain = chain.then(() => unsaid(id, n));
+            continue;
+          }
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = "en-US";
+          const t1 = performance.now();
+          u.onstart = () => (n === 0 && id === turn && clock(performance.now() - t1), starts(id, n));
+          u.onend = () => over(id);
+          u.onerror = (e) => (e.error === "interrupted" || e.error === "canceled" ? undefined : unsaid(id, n));
+          speechSynthesis.speak(u);
+          continue;
+        }
         const t0 = performance.now();
         const got = fetch("/api/voice/say", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }), signal: abort.signal })
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
@@ -249,15 +279,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
         got.catch(() => {}); // handled below, in order
         chain = chain.then(() => got).then(
           ([b, ms]) => id === turn && play(id, n, b, ms),
-          () => {
-            // The voice refused it (Groq's rate limit, the network): the answer shows as text instead, and counts as said.
-            if (id !== turn) return;
-            note({ k: "error", why: "voice" });
-            played = Math.max(played, n + 1);
-            setLine(said.slice(0, n + 1).map(speakable).join(" "));
-            show(n);
-            over(id);
-          },
+          () => unsaid(id, n),
         );
       }
     };
@@ -450,6 +472,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay }: Pro
       abort.abort();
       vad?.destroy();
       stream?.getTracks().forEach((tr) => tr.stop());
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
       ac.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once; `demo` never changes

@@ -3,7 +3,6 @@
 // Audio and text are never stored or logged here.
 import { createFileRoute } from "@tanstack/react-router";
 import { enabled, limited } from "@/server/chat/chat.server";
-import { voiceOn } from "@/server/voice.server";
 import { heard, type Segment } from "@/kd/voice/speech";
 
 // Whisper reads its prompt as the words just before the clip, so shop words come back spelled right.
@@ -18,7 +17,7 @@ export const Route = createFileRoute("/api/voice/hear")({
         // Own bucket, higher than the chat's: a voice turn is one clip and a few spoken sentences.
         if (limited(`voice:${request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local"}`, Date.now(), 40)) return new Response(null, { status: 429 });
         const key = process.env.GROQ_API_KEY;
-        if (!enabled() || !key || !(await voiceOn())) return new Response(null, { status: 503 }); // off: the admin's voice switch
+        if (!enabled() || !key) return new Response(null, { status: 503 });
         const clip = await request.arrayBuffer();
         if (clip.byteLength < 1_000 || clip.byteLength > MAX) return new Response(null, { status: 400 });
 

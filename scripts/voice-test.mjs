@@ -5,7 +5,8 @@
 // - Audio (--audio): only to chase a reported voice bug (owner, 2026-12-01). Drives the real /ask voice mode in headless
 //   Chromium through an injected mic: Silero VAD, Groq Whisper, the model, Groq Orpheus, and checks what only plays out
 //   in sound: time to first sound, cards in step with the voice, the voice not failing, barge-ins. Shopper lines are
-//   spoken by espeak-ng (else the app's /api/voice/say); Kaido's answers spend Groq Orpheus quota (free key: 100 a day).
+//   spoken by espeak-ng (else the app's /api/voice/say); Kaido speaks with Groq Orpheus only while the admin's "Groq
+//   voice" switch is on (free key: 100 a day), else with the browser's voice (headless Chromium has none: text only).
 //   Synthetic speech says little about how well real people are heard: the session logs answer that.
 // Both run as the TESTER device, so the logs mark them TEST.
 //
@@ -185,7 +186,7 @@ for (const [name, steps] of runs) {
   page.on("console", (m) => m.type() === "error" && console.log(`  console error: ${m.text().slice(0, 200)}`));
   await page.goto(`${URL_}/ask`, { waitUntil: "networkidle" });
   const button = page.getByRole("button", { name: "Voice", exact: true });
-  if (!(await button.isVisible({ timeout: 5000 }).catch(() => false))) throw new Error("No Voice button: voice is off. Turn it on with the switch at the top of /ask (as admin) first.");
+  if (!(await button.isVisible({ timeout: 5000 }).catch(() => false))) throw new Error("No Voice button on /ask.");
   await button.click();
   const dlg = page.locator('[aria-label="Voice mode"]');
   const now = () =>

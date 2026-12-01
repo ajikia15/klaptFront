@@ -62,8 +62,8 @@ function briefOf(msgs: Msg[]): Brief {
   return b;
 }
 
-// The voice switch, top centre of /ask, for the admin only (where the orb skin switcher was): voice mode spends Groq
-// quota, so it's on just for a demo. Off hides the Voice button and the voice routes refuse.
+// The Groq voice switch, top centre of /ask, for the admin only (where the orb skin switcher was): Groq's voice spends a
+// small free quota, so it's on just for a demo. Off, voice mode still works and Kaido speaks with the browser's own voice.
 function VoiceSwitch({ on }: { on: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -73,10 +73,10 @@ function VoiceSwitch({ on }: { on: boolean }) {
     qc.setQueryData(["voice-on"], await toggleVoice({ data: { on: v } }).finally(() => setBusy(false)));
   };
   return (
-    <div role="group" aria-label="Voice mode for shoppers" className="fixed top-5 left-1/2 z-[9999] flex -translate-x-1/2 gap-0.5 rounded-full bg-[#18181b] p-[3px] text-[13px] font-bold shadow-[0_4px_16px_#0003]">
+    <div role="group" aria-label="Kaido's voice" className="fixed top-5 left-1/2 z-[9999] flex -translate-x-1/2 gap-0.5 rounded-full bg-[#18181b] p-[3px] text-[13px] font-bold shadow-[0_4px_16px_#0003]">
       {[false, true].map((v) => (
         <button key={String(v)} type="button" aria-pressed={on === v} disabled={busy} onClick={() => set(v)} className={`rounded-full px-3 py-1.5 transition-colors ${on === v ? "bg-white text-[#18181b]" : "text-white"}`}>
-          {v ? "Voice on" : "Voice off"}
+          {v ? "Groq voice" : "Browser voice"}
         </button>
       ))}
     </div>
@@ -116,7 +116,7 @@ export default function AskScreen() {
   const [away, setAway] = useState(false); // the reader scrolled up: the down button shows
   const [used, setUsed] = useState(false); // the field was used: on phones the AI line gives its room back
   const [voice, setVoice] = useState(false);
-  // Voice mode spends Groq quota: the button shows only while the admin has it on (/admin/voice).
+  // Which voice Kaido speaks with: Groq's when the admin has it on (a demo), else the browser's own.
   const voiceOn = useQuery({ queryKey: ["voice-on"], queryFn: () => getVoiceOn(), staleTime: 60_000 }).data;
   const admin = useRouteContext({ from: "__root__", select: (c) => !!c.user?.admin });
   const root = useRef<HTMLDivElement>(null);
@@ -445,11 +445,9 @@ export default function AskScreen() {
               <button type="button" aria-label="Add a photo or file" onClick={() => soon("Adding photos and files")} className="mr-auto grid size-[46px] place-items-center rounded-full bg-chip">
                 <Plus size={22} strokeWidth={1.7} />
               </button>
-              {voiceOn && (
-                <button type="button" onClick={() => setVoice(true)} className="kd-btn-white [--h:46px]">
-                  <AudioLines size={19} strokeWidth={1.8} /> Voice
-                </button>
-              )}
+              <button type="button" onClick={() => setVoice(true)} className="kd-btn-white [--h:46px]">
+                <AudioLines size={19} strokeWidth={1.8} /> Voice
+              </button>
               {/* Keys: without them React reuses one <button> for both, and the click on Stop can submit the question again. */}
               {busy ? (
                 <button key="stop" type="button" onClick={stop} className="kd-btn-white [--h:46px]">
@@ -473,7 +471,7 @@ export default function AskScreen() {
       </div>
       {voice && (
         <Suspense fallback={null}>
-          <VoiceMode msgs={msgs} push={push} ids={logIds} ctx={ctx} onClose={() => setVoice(false)} />
+          <VoiceMode msgs={msgs} push={push} ids={logIds} ctx={ctx} groq={!!voiceOn} onClose={() => setVoice(false)} />
         </Suspense>
       )}
     </div>
