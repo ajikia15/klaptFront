@@ -24,3 +24,13 @@ export const tagsOf = (ls: LaptopT[]) => {
 
 const ICONS: Record<string, LucideIcon> = { gaming: Gamepad2, budget: Tag, portable: Feather, productivity: Briefcase, premium: Sparkles };
 export const tagIcon = (t: string) => ICONS[t] ?? Laptop;
+
+// How each use looks as an icon tile: its name for shoppers, its glyph and its one colour (see .kd-tile in index.css).
+const LOOKS: Record<string, { t: string; icon: string; c: string }> = {
+  gaming: { t: "Gaming", icon: "sports_esports", c: "t-red" },
+  budget: { t: "Budget", icon: "savings", c: "t-green" },
+  productivity: { t: "Work", icon: "work", c: "t-graphite" },
+  portable: { t: "Thin and light", icon: "air", c: "t-yellow" },
+  premium: { t: "Premium", icon: "diamond", c: "t-pink" },
+};
+export const tagLook = (t: string) => LOOKS[t] ?? { t: t.charAt(0).toUpperCase() + t.slice(1), icon: "laptop_mac", c: "t-blue" };

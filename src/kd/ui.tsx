@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
 import type { LaptopT } from "@/interfaces/laptopT";
@@ -67,27 +67,41 @@ export function HeartToggle({ id, className = "" }: { id: number; className?: st
   );
 }
 
-// Design board C2: the laptop on a soft grey panel, then only its name, price and condition.
-export function ProductCard({ l, imgH = "h-[128px] md:h-[160px]" }: { l: LaptopT; imgH?: string }) {
+// Glossy icon tile (index.css .kd-tile). `c` is its colour class, `icon` a Material Symbols name loaded in __root.
+export const Tile = ({ c, icon, size = 56, className = "" }: { c: string; icon: string; size?: number; className?: string }) => (
+  <span aria-hidden className={`kd-tile ${c} ${className}`} style={{ "--s": `${size}px` } as CSSProperties}>
+    <span className="ms">{icon}</span>
+  </span>
+);
+export const Icon = ({ name, className = "" }: { name: string; className?: string }) => (
+  <span aria-hidden className={`ms ${className}`}>
+    {name}
+  </span>
+);
+
+// The laptop on a soft panel, its name, one spec line, then price with condition and year in small print.
+// No border, no badge, no hover: condition stays a quiet fact (PRODUCT.md, CONTEXT rule 2026-12-01).
+export function ProductCard({ l, imgH = "h-[150px] md:h-[176px]" }: { l: LaptopT; imgH?: string }) {
+  const spec = specLine(l);
   return (
-    <Link
-      to="/laptop/$laptopId"
-      params={{ laptopId: String(l.id) }}
-      className="group block rounded-[24px] bg-white p-1.5 pb-3 transition hover:-translate-y-0.5"
-    >
-      <div className={`grid place-items-center overflow-hidden rounded-[19px] bg-[#f4f4f5] ${imgH}`}>
+    <Link to="/laptop/$laptopId" params={{ laptopId: String(l.id) }} className="block rounded-[24px] bg-white p-1.5 pb-4">
+      <div className={`grid place-items-center overflow-hidden rounded-[19px] bg-chip ${imgH}`}>
         {l.images[0] ? (
-          <img src={l.images[0]} alt={l.title} className="max-h-[82%] w-[82%] object-contain transition group-hover:scale-[1.03]" />
+          <img src={l.images[0]} alt={l.title} className="max-h-[78%] max-w-[80%] object-contain" />
         ) : (
           <span className="text-xs text-mute">No photo yet</span>
         )}
       </div>
-      <div className="px-2 pt-2.5">
-        <div className="truncate text-[15px] font-semibold tracking-tight">{l.title}</div>
-        <div className="mt-0.5 text-base font-bold tracking-tight tabular-nums">{money(l.price)}</div>
-        <div className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#6b6b70]">
-          <span className={`size-1.5 shrink-0 rounded-full ${condDot(l)}`} />
-          {CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition)}
+      <div className="grid gap-1 px-2.5 pt-3.5">
+        <div className="line-clamp-2 font-display text-[16px] leading-snug font-semibold tracking-[-0.01em] md:line-clamp-1">{l.title}</div>
+        {spec && <div className="truncate text-[13px] text-mute">{spec}</div>}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-0.5">
+          <span className="font-display text-[18px] font-bold tracking-[-0.01em] tabular-nums">{money(l.price)}</span>
+          <span className="flex items-center gap-1.5 text-[12.5px] text-mute">
+            <span className={`size-[7px] shrink-0 rounded-full ${condDot(l)}`} />
+            {CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition)}
+            {l.year ? ` · ${l.year}` : ""}
+          </span>
         </div>
       </div>
     </Link>
@@ -108,7 +122,7 @@ const FOOT: [string, [string, LinkProps][]][] = [
   ["About", [["About us", { to: "/about" }]]],
 ];
 
-function Footer({ bar }: { bar: boolean }) {
+export function Footer({ bar }: { bar: boolean }) {
   const wa = waLink();
   return (
     <footer className={`mx-auto grid w-full max-w-[1100px] gap-6 border-t border-line px-5 py-10 text-[15px] sm:grid-cols-4 ${bar ? "max-md:pb-32" : ""}`}>

@@ -13,7 +13,7 @@ export const Todo = ({ children }: { children: ReactNode }) => (
 export const Section = ({ title, more, children }: { title: string; more?: LinkProps & { label: string }; children: ReactNode }) => (
   <section className="px-5 pt-8">
     <div className="flex items-baseline justify-between gap-3 pb-3">
-      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      <h2 className="font-display text-xl font-bold tracking-tight">{title}</h2>
       {more && (
         <Link {...more} className="shrink-0 text-base text-[#4a4a4e] underline-offset-2 hover:underline">
           {more.label}
@@ -63,7 +63,7 @@ export const FaqList = ({ n = FAQ.length }: { n?: number }) => (
 export const WhatsApp = ({ text, className = "" }: { text?: string; className?: string }) => {
   const href = waLink(text);
   return href ? (
-    <a href={href} target="_blank" rel="noreferrer" className={`inline-flex h-12 items-center justify-center rounded-full bg-[#25d366] px-6 font-medium text-white ${className}`}>
+    <a href={href} target="_blank" rel="noreferrer" className={`inline-flex h-12 items-center justify-center rounded-full bg-[#25d366] px-6 font-semibold text-white ${className}`}>
       Message us on WhatsApp
     </a>
   ) : null;
@@ -76,7 +76,7 @@ function Page({ title, intro, children }: { title: string; intro: string; childr
         <CircleLink label="Home" to="/">
           <ArrowLeft size={22} strokeWidth={1.7} />
         </CircleLink>
-        <h1 className="mt-4 text-[30px] font-semibold tracking-[-0.03em]">{title}</h1>
+        <h1 className="mt-4 font-display text-[30px] font-bold tracking-[-0.03em]">{title}</h1>
         <p className="mt-2 max-w-[640px] text-base leading-snug text-[#55555a]">{intro}</p>
       </div>
       {children}
