@@ -298,6 +298,14 @@ export default function AskScreen() {
                   open = i === last && !busy; // a question's card only while it waits for its answer
                 return (
                   <div key={i} className="space-y-3">
+                    {/* Laptops first, then the words that explain them (Back Market's order, owner 2026-12-02). */}
+                    {cards.length > 0 && (
+                      <div className="flex gap-2.5 overflow-x-auto pl-2 [scrollbar-width:none]">
+                        {cards.map((id, k) => (
+                          <Rec key={id} id={id} best={k === 0} brief={brief} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={askAbout} />
+                        ))}
+                      </div>
+                    )}
                     {(bs.length ? bs : [""]).map((b, j) => (
                       // The assistant's words sit on the page, no bubble and no avatar; the shopper's stay in graphite bubbles.
                       <div key={j} className={`px-2 ${j ? "-mt-1" : ""}`}>
@@ -311,13 +319,6 @@ export default function AskScreen() {
                     {m.ui?.type === "budget" && open && <BudgetCard gaming={brief.use === "game" || brief.use === "media"} onDone={(v) => send(`Up to ${money(v)}`)} />}
                     {m.ui?.type === "compare" && <Compare ids={m.ui.ids} />}
                     {open && !m.ui && <Ask k={askOf(m.content)} gaming={!!brief.games || brief.use === "game" || brief.use === "media"} send={send} />}
-                    {cards.length > 0 && (
-                      <div className="flex gap-2.5 overflow-x-auto pl-2 [scrollbar-width:none]">
-                        {cards.map((id, k) => (
-                          <Rec key={id} id={id} best={k === 0} brief={brief} other={cards.length === 2 ? cards[1 - k] : undefined} onAsk={askAbout} />
-                        ))}
-                      </div>
-                    )}
                   </div>
                 );
               })}

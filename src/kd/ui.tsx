@@ -30,14 +30,13 @@ export const money = (n: number) => `${n.toLocaleString("en-US")} ₾`;
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " ");
 // "Ryzen 9 7940HS · RTX 4060 · 14.0"" from the listing's own fields.
 export const specLine = (l: LaptopT) => [l.processorModel, l.gpuModel, l.screenSize].filter(Boolean).join(" · ");
-export const condDot = (l: LaptopT) => (l.condition === "new" ? "bg-ok" : l.condition === "damaged" ? "bg-red-500" : "bg-star");
 export const badgeOf = (l: LaptopT) => (l.isCertified ? "Verified" : l.tag?.[0] ? cap(l.tag[0]) : null);
 
 export function Meta({ l }: { l: LaptopT }) {
   return (
-    <span className="flex items-center gap-1.5 text-[11.5px] text-mute">
-      <span className={`size-[7px] shrink-0 rounded-full ${condDot(l)}`} />
-      {cap(l.condition)} · {l.year}
+    // Condition is plain text, never a colour dot (owner 2026-12-02).
+    <span className="text-[11.5px] text-mute">
+      {condLabel(l)} · {l.year}
     </span>
   );
 }
