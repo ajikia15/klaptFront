@@ -1,18 +1,18 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { MessageCircle } from "lucide-react";
+import { Icon } from "@/kd/ui";
 
-// The floating launcher for Kaido AI. The chat itself is the /ask page (one chat on the site, not a second sheet).
+// The floating launcher for the Kaido assistant. The chat itself is the /ask page (one chat on the site, not a second sheet).
 // Hidden where the page already has its own door: home (the Kaido AI card), a laptop page ("Ask about this laptop")
-// and /ask itself.
+// and /ask itself. The shop list too: every card there has its own "Ask".
 export default function Chat() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  if (path === "/" || path.startsWith("/ask") || path.startsWith("/laptop/")) return null;
+  if (path === "/" || path.startsWith("/ask") || path.startsWith("/laptop/") || path.startsWith("/search")) return null;
   return (
     <Link
       to="/ask"
-      className="fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-40 flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-medium text-white shadow-lg"
+      className="kd-btn fixed right-4 bottom-[max(16px,env(safe-area-inset-bottom))] z-40"
     >
-      <MessageCircle size={18} /> Ask AI
+      <Icon name="forum" /> Ask the assistant
     </Link>
   );
 }

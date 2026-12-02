@@ -23,7 +23,7 @@ const SPECS: [string, (l: LaptopT) => string][] = [
 
 const num = (s: string) => parseFloat(s) || 0;
 
-type Card = { label: string; icon: string; pre?: string; big: string; unit?: string; hint: string };
+type Card = { label: string; c: string; icon: string; pre?: string; big: string; unit?: string; hint: string };
 
 // ponytail: plain-words hints from simple thresholds on the listing's own fields; tune the cut-offs here.
 function cardsOf(l: LaptopT): Card[] {
@@ -39,28 +39,31 @@ function cardsOf(l: LaptopT): Card[] {
   const cards: Card[] = [
     {
       label: "Graphics",
-      icon: "/3d/spec-graphics.webp",
+      c: "t-red",
+      icon: "sports_esports",
       ...(l.graphicsType === "Integrated" ? { big: "Built-in" } : gpu ? { pre: gpu[1].toUpperCase(), big: gpu[2] } : { big: l.gpuModel }),
       hint:
         l.graphicsType === "Integrated" ? "Everyday tasks and video" : tier >= 80 ? "Top graphics for any game" : tier >= 60 ? "New games at high settings" : tier >= 50 ? "Most games at good settings" : "Lighter and older games",
     },
     {
       label: "Processor",
-      icon: "/3d/spec-processor.webp",
+      c: "t-graphite",
+      icon: "memory",
       ...(intel ? { big: `i${intel[1]}`, unit: `${intel[2]}th gen` } : ryzen ? { pre: "Ryzen", big: ryzen[1] } : { big: l.processorModel }),
       hint: l.cores >= 12 ? "Fast with heavy apps" : l.cores >= 8 ? "Quick with many apps open" : "Smooth for everyday work",
     },
-    { label: "Memory", icon: "/3d/spec-memory.webp", big: String(ram), unit: "GB", hint: ram >= 32 ? "Heavy work and lots of apps" : ram >= 16 ? "Lots of tabs at once" : "Everyday tasks" },
+    { label: "Memory", c: "t-blue", icon: "memory_alt", big: String(ram), unit: "GB", hint: ram >= 32 ? "Heavy work and lots of apps" : ram >= 16 ? "Lots of tabs at once" : "Everyday tasks" },
     {
       label: "Storage",
-      icon: "/3d/spec-storage.webp",
+      c: "t-orange",
+      icon: "hard_drive",
       big: String(disk),
       unit: tb ? "TB" : "GB",
       hint: tb ? "Room for big games" : disk >= 512 ? "Room for a few big games" : "Apps and documents",
     },
-    { label: "Screen", icon: "/3d/spec-screen.webp", big: String(hz), unit: "Hz", hint: hz >= 120 ? `Smooth motion, ${l.screenSize}` : `${l.screenSize} screen` },
+    { label: "Screen", c: "t-sky", icon: "desktop_windows", big: String(hz), unit: "Hz", hint: hz >= 120 ? `Smooth motion, ${l.screenSize}` : `${l.screenSize} screen` },
   ];
-  if (kg) cards.push({ label: "Weight", icon: "/3d/spec-weight.webp", big: String(kg), unit: "kg", hint: kg < 1.8 ? "Light to carry every day" : kg < 2.3 ? "Fine to carry now and then" : "Best on a desk" });
+  if (kg) cards.push({ label: "Weight", c: "t-yellow", icon: "weight", big: String(kg), unit: "kg", hint: kg < 1.8 ? "Light to carry every day" : kg < 2.3 ? "Fine to carry now and then" : "Best on a desk" });
   return cards;
 }
 
@@ -136,9 +139,8 @@ export default function ProductScreen() {
           {l.tag?.includes("gaming") ? "Gaming laptop" : "Laptop"}, {l.year} model
         </div>
 
-        <div className="mt-4 rounded-[18px] bg-[#f2f2f2]">
+        <div className="mt-4 rounded-[18px] bg-chip">
           <button type="button" aria-expanded={condOpen} onClick={() => setCondOpen(!condOpen)} className="flex min-h-[52px] w-full items-center gap-2.5 px-4 text-left text-base">
-            <span className={`size-[9px] shrink-0 rounded-full ${isNew ? "bg-ok" : "bg-star"}`} />
             <span className="flex-1">
               <strong className="font-semibold">{condName}.</strong> {cond?.d}
             </span>
@@ -214,18 +216,14 @@ export default function ProductScreen() {
         )}
 
         <div className="-mx-[22px] mt-[18px] flex gap-2.5 overflow-x-auto px-[22px] pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-2 md:overflow-visible md:px-0">
-          {cardsOf(l).map((c, i) => (
+          {cardsOf(l).map((c) => (
             <div
               key={c.label}
-              className={`flex h-[168px] w-[150px] shrink-0 flex-col justify-between rounded-[26px] p-3.5 md:h-auto md:min-h-[150px] md:w-auto md:gap-3 md:rounded-[22px] md:p-3 ${
-                i ? "bg-[#f3f3f4]" : "bg-[radial-gradient(130%_120%_at_100%_0%,#dfe6fb_0%,#ebe7fb_45%,#f3f4f6_100%)]"
-              }`}
+              className="flex h-[168px] w-[150px] shrink-0 flex-col justify-between rounded-[26px] bg-chip p-3.5 md:h-auto md:min-h-[150px] md:w-auto md:gap-3 md:rounded-[22px] md:p-3"
             >
               <div className="flex items-start justify-between gap-1.5">
                 <span className="text-[15px] leading-tight font-medium md:text-[13.5px]">{c.label}</span>
-                <span className="grid size-[52px] shrink-0 place-items-center rounded-full bg-white md:size-10">
-                  <img src={c.icon} alt="" className="size-10 object-contain md:size-8" />
-                </span>
+                <Tile c={c.c} icon={c.icon} size={40} />
               </div>
               <div>
                 <div className="flex items-baseline gap-1 whitespace-nowrap">

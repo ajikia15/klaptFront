@@ -50,7 +50,7 @@ export const Route = createRootRouteWithContext<{
       {
         // Only the glyphs the site uses; names must stay in alphabetical order. Add one here before using it.
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=air,arrow_downward,arrow_forward,arrow_upward,brush,chat,check,chevron_left,chevron_right,compare_arrows,diamond,favorite,forum,help,info,laptop_mac,location_on,mic,person,savings,school,search,sports_esports,star,storefront,verified,work&display=block",
+        href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=air,arrow_downward,arrow_forward,arrow_upward,brush,chat,check,chevron_left,chevron_right,compare_arrows,desktop_windows,diamond,favorite,forum,hard_drive,help,info,laptop_mac,location_on,memory,memory_alt,mic,person,savings,school,search,sports_esports,star,storefront,verified,weight,work&display=block",
       },
     ],
   }),
