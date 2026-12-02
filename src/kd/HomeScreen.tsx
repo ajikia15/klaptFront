@@ -197,7 +197,7 @@ function Tested({ l }: { l: LaptopT }) {
     <section className={`${wrap} py-14 md:py-16`}>
       <div className="grid items-center gap-10 rounded-[32px] bg-white p-6 md:grid-cols-2 md:p-12">
         <div className="grid content-start gap-5">
-          <Tile c="t-teal" icon="verified" size={56} />
+          <Icon name="verified" className="text-[44px] text-[#0e8f9e]" />
           <h2 className={h2}>Every laptop is tested before it goes on sale</h2>
           <p className="max-w-[48ch] text-[16px] leading-relaxed text-ink-2">
             We check each one ourselves: every key, the whole screen, and the graphics under load. What we find goes on the laptop's page, including anything that isn't perfect.
