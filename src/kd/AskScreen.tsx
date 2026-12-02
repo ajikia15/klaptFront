@@ -2,11 +2,10 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "re
 import { Link, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowDown, ArrowLeft, AudioLines, Plus, RotateCcw, Square, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, AudioLines, Plus, Square, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { LaptopT } from "@/interfaces/laptopT";
 import { MAX, useConversation, type ChatCtx, type Msg } from "@/components/chat/useConversation";
-import { Circle, Icon, Tile, money } from "./ui";
-import Orb from "./Orb";
+import { Circle, Icon, money } from "./ui";
 import { BudgetCard, Compare, Rec, USES, UseTiles, useLaptop, type Brief } from "./AskCards";
 import { CHOICES, ChoiceCard, answerOf, askOf, isCard } from "./Choices";
 import { getVoiceOn, toggleVoice } from "@/server/voicelog";
@@ -17,13 +16,37 @@ const VoiceMode = lazy(() => import("./voice/VoiceMode"));
 // Shopper sentences, not categories (cold-reader rule). "Help me pick a laptop" starts the guided questions;
 // the rest go to the AI as typed.
 const PICK = "Help me pick a laptop";
-// Short labels so every chip fits fully on a 360px phone; a tap sends the full question. Tile colours match the home
-// page's uses. Condition questions ("Like-new?", "Is used safe?") stay off the first screen: used never leads (owner rule).
-const CHIPS: [string, string, string, string][][] = [
-  [["t-blue", "laptop_mac", "Help me pick", PICK], ["t-red", "sports_esports", "Gaming under 2k ₾", "Gaming under 2,000 ₾"]],
-  [["t-yellow", "air", "Light for travel", "Light for travel"], ["t-green", "savings", "Under 1,500 ₾", "Something good under 1,500 ₾"]],
-  [["t-graphite", "compare_arrows", "Compare two", "Compare two laptops"], ["t-blue", "school", "For university", "A laptop for university"]],
+// The opening (Back Market's, owner 2026-12-02): four human suggestions with photos on top, two slowly running rows of
+// pills above the field. A tap sends the full question. Photos are licensed stand-ins (credits on /about) until the
+// shop has its own. Condition questions ("Like-new?", "Is used safe?") stay off the first screen: used never leads.
+const IDEAS: [string, string, string][] = [
+  ["/ask/studies.webp", "For my studies", "A laptop for university"],
+  ["/ask/gaming.webp", "Gaming on a budget", "Gaming under 2,000 ₾"],
+  ["/ask/parents.webp", "For my mum or dad", "A simple laptop for my mum or dad"],
+  ["/ask/home-work.webp", "Working from home", "A laptop for working from home"],
 ];
+const RUN: [string, string][][] = [
+  [["Help me pick", PICK], ["Gaming under 2,000 ₾", "Gaming under 2,000 ₾"], ["Light for travel", "Light for travel"], ["For university", "A laptop for university"], ["Compare two laptops", "Compare two laptops"]],
+  [["Under 1,500 ₾", "Something good under 1,500 ₾"], ["Long battery life", "Long battery life"], ["Big screen", "A big screen"], ["A gift", "A laptop as a gift"], ["Video editing", "Best for video editing"]],
+];
+
+// One running row: two copies of its pills slide left by half the track, so the loop has no seam. The copy is hidden
+// from screen readers and the keyboard. It stops while touched or focused, and stands still with reduced motion.
+const Runway = ({ row, rev, say }: { row: [string, string][]; rev?: boolean; say: (q: string) => void }) => (
+  <div className="kd-runway">
+    <div className={`kd-run ${rev ? "rev" : ""}`}>
+      {[0, 1].map((copy) => (
+        <div key={copy} className="flex gap-2 pr-2" aria-hidden={copy ? true : undefined}>
+          {row.map(([label, q]) => (
+            <button key={label} type="button" tabIndex={copy ? -1 : undefined} onClick={() => say(q)} className="kd-pill plain h-9 shrink-0 text-[13.5px]">
+              {label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 const COMPARE = "Compare these two";
 const BOX = 118; // the field grows to about five lines, then scrolls
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -112,7 +135,6 @@ export default function AskScreen() {
   const { ready, msgs, busy, err, capped, ask, push, rate, stop, reset: clear, ids: logIds } = useConversation({ fresh: !!lid && !q, asking: !!q });
   const [draft, setDraft] = useState("");
   const [votes, setVotes] = useState<Record<number, boolean>>({});
-  const [orb, setOrb] = useState(300);
   const [away, setAway] = useState(false); // the reader scrolled up: the down button shows
   const [used, setUsed] = useState(false); // the field was used: on phones the AI line gives its room back
   const [voice, setVoice] = useState(false);
@@ -122,7 +144,6 @@ export default function AskScreen() {
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
-  const middle = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const hand = useRef(false); // the reader's own scroll (wheel, finger, drag): only that lets go of the end
   const stick = useRef(true); // new content scrolls into view only while the reader is at the end
@@ -196,18 +217,6 @@ export default function AskScreen() {
     toEnd();
   }, [msgs.length]);
 
-  // The empty state never scrolls: the orb takes whatever room the chips and the field leave, smaller on short phones
-  // and with the keyboard up, gone when there's no room.
-  useLayoutEffect(() => {
-    const el = middle.current;
-    if (!el) return;
-    const fit = () => setOrb(Math.max(0, Math.min(300, Math.floor(el.clientHeight - 16))));
-    fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [chatting, ready]);
-
   // The field grows with its text up to BOX, then scrolls; no scrollbar below that.
   useLayoutEffect(() => {
     const el = box.current;
@@ -235,37 +244,20 @@ export default function AskScreen() {
   return (
     <div ref={root} className="fixed inset-x-0 top-[var(--vvt,0px)] mx-auto flex h-[var(--vvh,100dvh)] w-full max-w-[640px] flex-col overflow-hidden">
       {admin && voiceOn !== undefined && <VoiceSwitch on={voiceOn} />}
-      {chatting ? (
-        <div className="flex shrink-0 items-center gap-3 pt-3 pr-5 pl-3">
-          <Circle label="Back" onClick={back}>
-            <ArrowLeft size={22} strokeWidth={1.7} />
-          </Circle>
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[20px] font-bold tracking-tight">Kaido assistant</h1>
-            <div className="truncate text-[14px] text-mute">{about ? `Asking about ${about.title}` : "Knows every laptop in the shop"}</div>
-          </div>
+      <div className="flex shrink-0 items-center gap-3 pt-3 pr-5 pl-3">
+        <Circle label="Back" onClick={back}>
+          <ArrowLeft size={22} strokeWidth={1.7} />
+        </Circle>
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-[20px] font-bold tracking-tight">Kaido assistant</h1>
+          <div className="truncate text-[14px] text-mute">{about ? `Asking about ${about.title}` : "Knows every laptop in the shop"}</div>
+        </div>
+        {chatting && (
           <Circle label="New chat" onClick={reset}>
             <Plus size={22} strokeWidth={1.7} />
           </Circle>
-        </div>
-      ) : (
-        <>
-          <div className="flex shrink-0 justify-between px-[22px] pt-3.5">
-            <Circle label="Back" onClick={back}>
-              <ArrowLeft size={22} strokeWidth={1.7} />
-            </Circle>
-            <Circle label="Start over" onClick={reset}>
-              <RotateCcw size={20} strokeWidth={1.7} />
-            </Circle>
-          </div>
-          <h1 className="mx-auto mt-4 max-w-[340px] shrink-0 text-center font-display text-[30px] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance [@media(min-height:780px)]:mt-[clamp(28px,7dvh,72px)]">
-            What laptop are you looking for?
-          </h1>
-          <p className="mx-auto mt-2.5 max-w-[300px] shrink-0 text-center text-base leading-snug text-[#707074]">
-            {about ? `Ask anything about the ${about.title}.` : "Tell me what it's for and roughly what you want to spend."}
-          </p>
-        </>
-      )}
+        )}
+      </div>
 
       {/* The one scroller (the empty state doesn't scroll at all). Hidden until the saved chat is looked up, so a resumed
           chat doesn't flash the empty screen first. */}
@@ -290,12 +282,9 @@ export default function AskScreen() {
         >
           {chatting ? (
             <div ref={inner} className="space-y-3 pt-[18px] pr-3.5 pb-4 pl-2.5">
-              <div className="flex items-start gap-2.5">
-                <Orb size={58} />
-                <div className="min-w-0">
-                  <div className="mt-1 font-display text-xl font-bold tracking-tight">Hi, I'm the Kaido assistant</div>
-                  <p className="mt-1 text-[15px] leading-snug text-ink-2">Tell me what you need the laptop for, and I'll find the ones that fit.</p>
-                </div>
+              <div className="px-2">
+                <div className="font-display text-xl font-bold tracking-tight">Hi, I'm the Kaido assistant</div>
+                <p className="mt-1 text-[15px] leading-snug text-ink-2">Tell me what you need the laptop for, and I'll find the ones that fit.</p>
               </div>
               {msgs.map((m, i) => {
                 if (m.role === "user")
@@ -310,10 +299,9 @@ export default function AskScreen() {
                 return (
                   <div key={i} className="space-y-3">
                     {(bs.length ? bs : [""]).map((b, j) => (
-                      // One orb per answer, level with the top of its first bubble.
-                      <div key={j} className={`flex items-start gap-2.5 ${j ? "-mt-1.5" : ""}`}>
-                        <div className="w-[58px] shrink-0">{j === 0 && <Orb size={58} />}</div>
-                        <div className={`min-w-0 max-w-[78%] bg-white px-[18px] py-3.5 text-[15px] leading-snug whitespace-pre-wrap [overflow-wrap:anywhere] ${j ? "rounded-[8px_26px_26px_8px]" : "rounded-[26px_26px_26px_8px]"}`}>
+                      // The assistant's words sit on the page, no bubble and no avatar; the shopper's stay in graphite bubbles.
+                      <div key={j} className={`px-2 ${j ? "-mt-1" : ""}`}>
+                        <div className="max-w-[94%] text-[15.5px] leading-relaxed whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
                           {b ? parts(b).map((p, k) => (k % 2 ? <Name key={k} id={Number(p)} /> : p)) : busy && i === last ? <Dots /> : null}
                           {m.stopped && j === bs.length - 1 && <span className="mt-1 block text-xs text-mute">Stopped</span>}
                         </div>
@@ -372,20 +360,30 @@ export default function AskScreen() {
             </div>
           ) : (
             <div className="flex h-full flex-col">
-              <div ref={middle} className="grid min-h-0 flex-1 place-items-center overflow-hidden">
-                {orb > 60 && <Orb size={orb} label="Kaido assistant" />}
+              <div className="shrink-0 px-5 pt-5">
+                <p className="font-display text-[24px] leading-tight font-bold tracking-[-0.02em] text-balance">
+                  {about ? `Ask anything about the ${about.title}.` : "What laptop are you looking for? I'll find the ones that fit."}
+                </p>
+                <p className="mt-2 text-[15px] leading-snug text-mute">I know every laptop in the shop, and I'll tell you the trade-offs plainly.</p>
               </div>
-              <div className="grid shrink-0 justify-items-center gap-2 px-3 pb-1">
-                {CHIPS.map((row, r) => (
-                  <div key={r} className="flex flex-wrap justify-center gap-2">
-                    {row.map(([c, icon, label, q]) => (
-                      <button key={label} type="button" onClick={() => say(q)} className="kd-pill shrink-0">
-                        <Tile c={c} icon={icon} size={28} /> {label}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </div>
+              {!about && (
+                <div className="mt-5 flex shrink-0 gap-2.5 overflow-x-auto px-5 [scrollbar-width:none] [@media(max-height:640px)]:hidden">
+                  {IDEAS.map(([img, label, q]) => (
+                    <button key={label} type="button" onClick={() => say(q)} className="w-[200px] shrink-0 overflow-hidden rounded-[18px] bg-white text-left">
+                      <img src={img} alt="" className="h-[116px] w-full object-cover" />
+                      <span className="block px-3.5 py-3 text-[14.5px] font-semibold">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="min-h-0 flex-1" />
+              {!about && (
+                <div className="grid shrink-0 gap-2 pb-1">
+                  {RUN.map((row, r) => (
+                    <Runway key={r} row={row} rev={r === 1} say={say} />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -467,7 +465,17 @@ export default function AskScreen() {
           </form>
         )}
         {/* The AI label: one quiet line; once the field has been used it leaves phones (kept for screen readers). */}
-        <p className={`mt-2 text-center text-[11px] leading-snug text-mute ${used ? "max-md:sr-only" : ""}`}>The assistant can be wrong. Check the details before you buy.</p>
+        <p className={`mt-2 text-center text-[11px] leading-snug text-mute ${used ? "max-md:sr-only" : ""}`}>
+          The assistant can be wrong. Check the details before you buy.
+          {!chatting && (
+            <>
+              {" "}
+              <Link to="/about" hash="photo-credits" className="underline underline-offset-2">
+                Photo credits
+              </Link>
+            </>
+          )}
+        </p>
       </div>
       {voice && (
         <Suspense fallback={null}>

@@ -433,3 +433,22 @@ body {
   .kd-btn, .kd-btn-white { transition: none; }
   .kd-btn:hover, .kd-btn-white:hover, .kd-btn:active, .kd-btn-white:active { transform: none; }
 }
+
+/* Running suggestion pills above the assistant's field (Back Market's, owner 2026-12-02): two copies slide left by
+   half the track for a seamless loop; stops while touched or focused; still, and scrollable, with reduced motion. */
+@keyframes kd-run {
+  to { transform: translateX(-50%); }
+}
+.kd-runway {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.kd-run { display: flex; width: max-content; animation: kd-run 50s linear infinite; }
+.kd-run.rev { animation-direction: reverse; animation-duration: 58s; }
+.kd-runway:hover .kd-run,
+.kd-runway:focus-within .kd-run { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .kd-run { animation: none; }
+  .kd-runway { overflow-x: auto; scrollbar-width: none; }
+}

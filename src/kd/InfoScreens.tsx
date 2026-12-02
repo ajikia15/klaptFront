@@ -137,8 +137,30 @@ export const About = () => (
         </div>
       </dl>
     </Section>
+    {/* The assistant's suggestion photos are licensed stand-ins; their licences ask for this credit. */}
+    <div id="photo-credits">
+      <Section title="Photo credits">
+        <ul className="grid gap-1.5 text-[14px] text-[#55555a]">
+          {PHOTO_CREDITS.map(([what, who, licence, url]) => (
+            <li key={url}>
+              {what}: {who},{" "}
+              <a href={url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                {licence}, Wikimedia Commons
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </div>
   </Page>
 );
+
+const PHOTO_CREDITS: [string, string, string, string][] = [
+  ["Students with a laptop", "Kallie Hagel", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Discussing_Wikipedia_in_a_Library.jpg"],
+  ["A game on a laptop", "TechEquity", "CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Playing-video-game-on-laptop-coding.jpg"],
+  ["A woman using a laptop at home", "Shixart1985", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Senior_woman_using_laptop_at_home.jpg"],
+  ["Working on a laptop at home", "Shixart1985", "CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Working_on_a_laptop_while_enjoying_a_cup_of_coffee_at_home.jpg"],
+];
 
 export const Faq = () => (
   <Page title="Questions people ask" intro="Can't find yours? Ask our assistant or message us.">
