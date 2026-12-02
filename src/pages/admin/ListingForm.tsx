@@ -129,6 +129,9 @@ export default function ListingForm({ laptop }: { laptop?: LaptopT }) {
       condition: str(laptop?.condition),
       stockStatus: str(laptop?.stockStatus ?? "in stock"),
       testResults: str(laptop?.testResults),
+      competitorPrice: str(laptop?.competitorPrice ?? undefined),
+      competitorShop: str(laptop?.competitorShop),
+      onlyInGeorgia: !!laptop?.onlyInGeorgia,
     },
     onSubmit: async ({ value }) => {
       try {
@@ -485,6 +488,56 @@ export default function ListingForm({ laptop }: { laptop?: LaptopT }) {
                       disabled={formStatus === "submitting"}
                     />
                   </div>
+                )}
+              </form.Field>
+
+              {/* Other shops: drives the "Cheaper than" and "Only here in Georgia" tickets on the card */}
+              <form.Field name="competitorPrice">
+                {(field) => (
+                  <div>
+                    <label htmlFor="competitorPrice" className="mb-1 block text-sm font-medium text-neutral-200">
+                      Price at another Georgian shop, in ₾ ({t("optional")})
+                    </label>
+                    <input
+                      id="competitorPrice"
+                      type="number"
+                      min={0}
+                      className="w-full rounded-md border border-neutral-600 bg-neutral-700 px-4 py-3 text-white"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      disabled={formStatus === "submitting"}
+                    />
+                  </div>
+                )}
+              </form.Field>
+              <form.Field name="competitorShop">
+                {(field) => (
+                  <div>
+                    <label htmlFor="competitorShop" className="mb-1 block text-sm font-medium text-neutral-200">
+                      Which shop ({t("optional")})
+                    </label>
+                    <input
+                      id="competitorShop"
+                      placeholder="Zoommer"
+                      className="w-full rounded-md border border-neutral-600 bg-neutral-700 px-4 py-3 text-white"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      disabled={formStatus === "submitting"}
+                    />
+                  </div>
+                )}
+              </form.Field>
+              <form.Field name="onlyInGeorgia">
+                {(field) => (
+                  <label className="flex items-center gap-2 text-sm font-medium text-neutral-200 md:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.checked)}
+                      disabled={formStatus === "submitting"}
+                    />
+                    Not sold anywhere else in Georgia
+                  </label>
                 )}
               </form.Field>
 

@@ -1,5 +1,10 @@
 # TODO
 
+## Priority
+
+- Competitor prices: show what the same laptop costs at Georgian shops (Zoommer, Alta) and how much the shopper saves, written like Back Market: a green "Save 350 ₾" under our price, then "Zoommer: 2,600 ₾" in grey. Needs a competitor price per listing (field in the admin form, maybe a scraper later) and a rule for when to show it (only when we're cheaper). (owner 2026-12-02)
+  - Built: listing fields competitorPrice, competitorShop, onlyInGeorgia (admin form, DB, type) and the card display (mint "Cheaper than" ticket, blue "Only here in Georgia" ticket, green save line). Still open: filling in the prices on real listings (by hand in the admin form for now; maybe a scraper later).
+
 Description should save different language results. for example
 ka: "გეიმინგ ლეპტოპი"
 en: "gaming laptop"

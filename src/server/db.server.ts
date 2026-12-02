@@ -27,9 +27,18 @@ CREATE TABLE IF NOT EXISTS "setting" ("key" text PRIMARY KEY NOT NULL, "value" t
 CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer NOT NULL, "up" boolean NOT NULL, "at" text NOT NULL, PRIMARY KEY ("chatId", "n"));
 `).then(() =>
   // Columns added after the table existed. SQLite has no ADD COLUMN IF NOT EXISTS, so a duplicate is fine.
-  db.execute(`ALTER TABLE "laptop" ADD COLUMN "testResults" text NOT NULL DEFAULT ''`).catch((e) => {
-    if (!/duplicate column/i.test(String(e))) throw e;
-  }),
+  Promise.all(
+    [
+      `"testResults" text NOT NULL DEFAULT ''`,
+      `"competitorPrice" integer`, // what another Georgian shop charges; null = unknown
+      `"competitorShop" text NOT NULL DEFAULT ''`,
+      `"onlyInGeorgia" boolean NOT NULL DEFAULT 0`,
+    ].map((col) =>
+      db.execute(`ALTER TABLE "laptop" ADD COLUMN ${col}`).catch((e) => {
+        if (!/duplicate column/i.test(String(e))) throw e;
+      }),
+    ),
+  ),
 );
 
 type Row = Record<string, any>;
@@ -48,6 +57,7 @@ export function toLaptop(r: Row): LaptopT {
     images: split(r.images),
     description: r.description ? JSON.parse(r.description) : {},
     isCertified: !!r.isCertified,
+    onlyInGeorgia: !!r.onlyInGeorgia,
   } as LaptopT;
 }
 
@@ -58,6 +68,7 @@ export function fromLaptop(l: Partial<LaptopT>): Row {
   if (l.images) out.images = l.images.join(",");
   if (l.description) out.description = JSON.stringify(l.description);
   if (l.isCertified !== undefined) out.isCertified = l.isCertified ? 1 : 0;
+  if (l.onlyInGeorgia !== undefined) out.onlyInGeorgia = l.onlyInGeorgia ? 1 : 0;
   delete out.id;
   return out;
 }

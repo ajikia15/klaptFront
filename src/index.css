@@ -387,6 +387,35 @@ body {
 .kd-list > * + * { border-top: 1px solid var(--color-line); }
 .kd-row { display: flex; width: 100%; align-items: center; gap: 12px; padding: 10px 0; text-align: left; }
 
+/* Ticket on a product card: a tag with a notch cut into each side. Mint = cheaper than another shop, blue = only here. */
+.kd-ticket {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px 0 7px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #bdf5d3;
+  color: #0a5c34;
+  -webkit-mask: radial-gradient(circle 4px at 0 50%, #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 4px at 100% 50%, #0000 96%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 4px at 0 50%, #0000 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 4px at 100% 50%, #0000 96%, #000) right / 51% 100% no-repeat;
+}
+.kd-ticket .ms {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 13px;
+  background: #0a5c34;
+  color: #bdf5d3;
+}
+.kd-ticket.only { background: #dcebff; color: #1546a8; }
+.kd-ticket.only .ms { background: #1546a8; color: #dcebff; }
+
 /* A small tag on a card ("Best match"): the selected look, as a label. */
 .kd-tag {
   display: inline-flex;

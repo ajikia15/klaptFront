@@ -78,6 +78,9 @@ const laptop = z.object({
   stockStatus: z.enum(["reserved", "sold", "in stock"]).default("in stock"),
   isCertified: z.boolean().optional(),
   testResults: z.string().default(""),
+  competitorPrice: z.number().int().positive().nullable().default(null),
+  competitorShop: z.string().default(""),
+  onlyInGeorgia: z.boolean().default(false),
 });
 const id = z.object({ id: z.coerce.number().int().positive() });
 

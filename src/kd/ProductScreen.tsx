@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronDown, Eye, MessageCircle, Tag, Truck } from "lucide-react";
-import { laptopQ } from "./data";
+import { laptopQ, useAllLaptops } from "./data";
 import type { LaptopT } from "@/interfaces/laptopT";
-import { Circle, HeartToggle, Screen, money } from "./ui";
+import { Circle, HeartToggle, Icon, Screen, Tile, condLabel, money } from "./ui";
 import { CHECKS, CONDITIONS, waLink } from "./content";
 
 // Laptop page, design board round 4 A (locked 2026-11-29, https://claude.ai/artifact/A2nD54t2nLEG5AegWErLaA):
@@ -72,6 +72,7 @@ export default function ProductScreen() {
   const [shown, setShown] = useState(0);
   const [condOpen, setCondOpen] = useState(false);
   const [specsOpen, setSpecsOpen] = useState(false);
+  const { data: all = [] } = useAllLaptops();
 
   if (isError) return <Screen className="px-5 pt-20 text-center text-mute">This laptop isn't listed any more. <Link to="/search" className="text-ink underline">See the others</Link></Screen>;
   if (!l) return <Screen className="h-[70vh] animate-pulse">{null}</Screen>;
@@ -82,6 +83,8 @@ export default function ProductScreen() {
   const found = (l.testResults ?? "").split("\n").map((t) => t.trim()).filter(Boolean);
   const know = l.graphicsType === "Dedicated" ? [`The ${l.gpuModel} is hungry on the battery, so plan to game plugged in.`] : [];
   const goodFor = (l.tag ?? []).map((t) => GOOD_FOR[t]).filter(Boolean);
+  // Same brand and model, still on sale: shown as one selectable row each, this one marked.
+  const same = all.filter((o) => o.brand === l.brand && o.model === l.model && (o.id === l.id || o.stockStatus === "in stock")).sort((a, b) => a.price - b.price);
   const wa = waLink(`Hi, I'm interested in the ${l.title} (listing ${l.id})`);
 
   return (
@@ -101,6 +104,12 @@ export default function ProductScreen() {
             alt={l.title}
             className="absolute top-[78px] left-1/2 max-h-[210px] w-[300px] -translate-x-1/2 object-contain drop-shadow-[0_24px_18px_rgba(0,0,0,.14)] md:top-[120px] md:max-h-[360px] md:w-[min(540px,82%)]"
           />
+        )}
+        {found.length > 0 && (
+          <span className="absolute bottom-4 left-4 z-10 inline-flex h-[30px] items-center gap-1.5 rounded-full bg-white pr-3 pl-1.5 text-[13px] font-semibold shadow-[0_1px_2px_rgba(16,18,24,.1)] md:bottom-6 md:left-6">
+            <Icon name="verified" className="text-[18px] text-[#0e8f9e]" />
+            Tested by Kaido
+          </span>
         )}
         {l.images.length > 1 && (
           <div className="absolute inset-x-0 top-[300px] flex justify-center gap-2 md:top-auto md:bottom-6">
@@ -137,16 +146,7 @@ export default function ProductScreen() {
           </button>
           {condOpen && (
             <div className="px-4 pb-4 text-[15px] leading-snug">
-              <p>{isNew ? "You look it over yourself before you pay." : "Here is what we found when we checked it."}</p>
-              {found.length > 0 && (
-                <ul className="mt-2 grid gap-1.5">
-                  {found.map((f) => (
-                    <li key={f} className="flex gap-2">
-                      <Check size={16} strokeWidth={2.6} className="mt-0.5 shrink-0 text-ok" /> {f}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <p>{isNew ? "You look it over yourself before you pay." : "Here is what we look at before a laptop goes on sale."}</p>
               {!isNew && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {CHECKS.map((c) => (
@@ -159,6 +159,59 @@ export default function ProductScreen() {
             </div>
           )}
         </div>
+
+        {found.length > 0 && (
+          <section className="mt-[18px]">
+            <div className="flex items-center gap-3">
+              <Tile c="t-teal" icon="verified" size={44} />
+              <div>
+                <h2 className="font-display text-lg leading-tight font-bold tracking-[-0.01em]">Tested by Kaido</h2>
+                <p className="text-sm leading-snug text-mute">We checked it ourselves before it went on sale. What we found:</p>
+              </div>
+            </div>
+            <ul className="mt-3 grid grid-cols-2 gap-2.5">
+              {found.map((f) => (
+                <li key={f} className="grid content-start gap-2.5 rounded-2xl bg-chip px-3.5 pt-3.5 pb-4">
+                  <Icon name="check" className="text-xl text-[#0f8a4f]" />
+                  <span className="text-[14.5px] leading-snug font-semibold">{f}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {same.length > 1 && (
+          <section className="mt-6">
+            <h2 className="mb-2.5 font-display text-[15px] font-bold">Also in the shop</h2>
+            <div className="grid gap-2">
+              {same.map((v) => {
+                const on = v.id === l.id;
+                const row = `grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-3 rounded-[calc(28px*.26+6px)] px-3.5 py-3 text-[14.5px] ${
+                  on ? "bg-acc/[.06] shadow-[inset_0_0_0_1px_rgb(27_29_35/.25)]" : "bg-white shadow-[inset_0_0_0_1px_var(--color-line)]"
+                }`;
+                const body = (
+                  <>
+                    <span className={`size-[18px] rounded-full ${on ? "shadow-[inset_0_0_0_5px_var(--color-acc)]" : "shadow-[inset_0_0_0_1.5px_#c3c8d2]"}`} />
+                    <span className="min-w-0">
+                      <b className="font-semibold">{condLabel(v)}</b>
+                      {[v.gpuModel, v.ram, v.processorModel].filter(Boolean).map((t) => ` · ${t}`)}
+                    </span>
+                    <span className="font-display font-bold tabular-nums">{money(v.price)}</span>
+                  </>
+                );
+                return on ? (
+                  <div key={v.id} aria-current="true" className={row}>
+                    {body}
+                  </div>
+                ) : (
+                  <Link key={v.id} to="/laptop/$laptopId" params={{ laptopId: String(v.id) }} className={row}>
+                    {body}
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <div className="-mx-[22px] mt-[18px] flex gap-2.5 overflow-x-auto px-[22px] pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:gap-2 md:overflow-visible md:px-0">
           {cardsOf(l).map((c, i) => (
@@ -245,18 +298,18 @@ export default function ProductScreen() {
 
         {/* Fixed at the bottom on phones; the foot of the panel on desktop. No cart: ask the assistant or message the shop. */}
         <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2.5 border-t border-line bg-white/95 px-4 pt-3 pb-[max(22px,env(safe-area-inset-bottom))] backdrop-blur-lg md:sticky md:-mx-7 md:mt-6 md:px-7 md:pb-5">
-          <div className="min-w-0 flex-1">
-            <div className="text-[22px] font-bold tracking-tight tabular-nums">{money(l.price)}</div>
-            <div className="truncate text-[12.5px] text-[#6b6b70]">
+          <div className="min-w-0 sm:flex-1">
+            <div className="font-display text-[22px] font-extrabold tracking-tight whitespace-nowrap text-[#0f8a4f] tabular-nums">{money(l.price)}</div>
+            <div className="truncate text-[12.5px] text-[#6b6b70] max-sm:hidden">
               {l.title}, {condName.toLowerCase()}
             </div>
           </div>
-          <Link to="/ask" search={{ l: l.id }} className="inline-flex h-[54px] items-center gap-2 rounded-full bg-[#e6ecfc] px-[22px] text-base font-medium text-[#2b409b] transition active:scale-[.98]">
-            <span className="size-[18px] rounded-full bg-[radial-gradient(circle_at_35%_30%,#fff_0%,#ccc2f5_45%,#99b3f5_75%,#b8ebe0_100%)] shadow-[inset_0_0_0_1px_rgba(255,255,255,.7)]" />
-            Ask about it
+          <Link to="/ask" search={{ l: l.id }} className="kd-btn ml-auto max-sm:!px-4">
+            <Icon name="chat" />
+            Ask about this laptop
           </Link>
           {wa && (
-            <a href={wa} target="_blank" rel="noreferrer" aria-label="Message us on WhatsApp" className="grid size-[54px] shrink-0 place-items-center rounded-full border border-[#dcdce0] bg-white text-[#3a3a3e]">
+            <a href={wa} target="_blank" rel="noreferrer" aria-label="Message us on WhatsApp" className="kd-btn wa !px-0 size-12">
               <MessageCircle size={22} strokeWidth={2} />
             </a>
           )}

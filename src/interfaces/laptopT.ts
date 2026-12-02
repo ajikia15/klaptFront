@@ -36,5 +36,8 @@ export type LaptopT = {
   userId: number;
   condition: "new" | "like-new" | "used" | "damaged";
   isCertified: boolean;
+  competitorPrice?: number | null; // what another Georgian shop charges for the same laptop
+  competitorShop?: string; // which shop, e.g. "Zoommer"
+  onlyInGeorgia?: boolean; // not sold anywhere else in Georgia
   testResults?: string; // what we found when we tested it, one finding per line
 };

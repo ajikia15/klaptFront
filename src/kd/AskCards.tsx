@@ -204,7 +204,7 @@ export function Rec({ id, best, brief, other, onAsk, full = false }: { id: numbe
           <div className="mt-1.5 line-clamp-2 font-display text-[17px] leading-tight font-bold tracking-[-0.01em]">{l.title}</div>
           <div className="truncate text-[11.5px] text-mute">{specLine(l)}</div>
           <Meta l={l} />
-          <div className="mt-auto font-display text-[17px] font-extrabold tabular-nums">{money(l.price)}</div>
+          <div className="mt-auto font-display text-[17px] font-extrabold tabular-nums text-[#0f8a4f]">{money(l.price)}</div>
         </div>
       </div>
       <div className="rounded-[16px] bg-chip px-3 py-2.5">

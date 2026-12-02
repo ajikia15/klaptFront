@@ -79,32 +79,67 @@ export const Icon = ({ name, className = "" }: { name: string; className?: strin
   </span>
 );
 
-// The laptop on a soft panel, its name, one spec line, then price with condition and year in small print.
-// No border, no badge, no hover: condition stays a quiet fact (PRODUCT.md, CONTEXT rule 2026-12-01).
-export function ProductCard({ l, imgH = "h-[150px] md:h-[176px]" }: { l: LaptopT; imgH?: string }) {
-  const spec = specLine(l);
+// Back Market's card, adapted: photo on white, optional ticket, name, one grey spec line (condition first, no dot or badge:
+// PRODUCT.md), the price always green, and our saving when another Georgian shop charges more. No hover effect.
+// The name is the stretched link over the whole card; "Ask" sits above it, so no link is nested in another.
+export const condLabel = (l: LaptopT) => CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition);
+export const cheaperBy = (l: LaptopT) => (l.competitorPrice && l.competitorShop && l.competitorPrice > l.price ? l.competitorPrice - l.price : 0);
+
+export function ProductCard({ l }: { l: LaptopT }) {
+  const spec = [condLabel(l), l.gpuModel, l.ram, l.processorModel].filter(Boolean).join(" · ");
+  const save = cheaperBy(l);
   return (
-    <Link to="/laptop/$laptopId" params={{ laptopId: String(l.id) }} className="block rounded-[24px] bg-white p-1.5 pb-4">
-      <div className={`grid place-items-center overflow-hidden rounded-[19px] bg-chip ${imgH}`}>
+    <div className="relative flex h-full flex-col items-start gap-1.5 rounded-[20px] bg-white p-3.5 md:p-4">
+      <div className="mb-1 grid h-[110px] w-full place-items-center md:h-[128px]">
         {l.images[0] ? (
-          <img src={l.images[0]} alt={l.title} className="max-h-[78%] max-w-[80%] object-contain" />
+          <img src={l.images[0]} alt="" className="max-h-[104px] max-w-[88%] object-contain md:max-h-[120px]" />
         ) : (
           <span className="text-xs text-mute">No photo yet</span>
         )}
       </div>
-      <div className="grid gap-1 px-2.5 pt-3.5">
-        <div className="line-clamp-2 font-display text-[16px] leading-snug font-semibold tracking-[-0.01em] md:line-clamp-1">{l.title}</div>
-        {spec && <div className="truncate text-[13px] text-mute">{spec}</div>}
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-0.5">
-          <span className="font-display text-[18px] font-bold tracking-[-0.01em] tabular-nums">{money(l.price)}</span>
-          <span className="flex items-center gap-1.5 text-[12.5px] text-mute">
-            <span className={`size-[7px] shrink-0 rounded-full ${condDot(l)}`} />
-            {CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition)}
-            {l.year ? ` · ${l.year}` : ""}
-          </span>
+      {save > 0 ? (
+        <span className="kd-ticket">
+          <Icon name="arrow_downward" />
+          Cheaper than {l.competitorShop}
+        </span>
+      ) : l.onlyInGeorgia ? (
+        <span className="kd-ticket only">
+          <Icon name="location_on" />
+          Only here in Georgia
+        </span>
+      ) : null}
+      <Link
+        to="/laptop/$laptopId"
+        params={{ laptopId: String(l.id) }}
+        className="line-clamp-2 font-display text-[15.5px] leading-tight font-bold tracking-[-0.01em] after:absolute after:inset-0 after:rounded-[20px] after:content-[''] md:text-[16.5px]"
+      >
+        {l.title}
+      </Link>
+      <div className="line-clamp-3 text-[13px] leading-snug text-mute md:text-[13.5px]">{spec}</div>
+      <div className="mt-auto grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-2 pt-1.5">
+        <div className="grid gap-1">
+          <div className="font-display text-[22px] leading-none font-extrabold tracking-[-0.02em] text-[#0f8a4f] tabular-nums md:text-[24px]">
+            {l.price.toLocaleString("en-US")}
+            <small className="ml-0.5 text-[14px] font-bold md:text-[15px]">₾</small>
+          </div>
+          {save > 0 && (
+            <>
+              <div className="text-[13.5px] font-semibold text-[#0f8a4f]">Save {money(save)}</div>
+              <div className="flex items-center gap-1 text-[12.5px] text-mute">
+                <span className="truncate">
+                  {l.competitorShop}: {money(l.competitorPrice!)}
+                </span>
+                <Icon name="info" className="shrink-0 text-[15px]" />
+              </div>
+            </>
+          )}
         </div>
+        <Link to="/ask" search={{ l: l.id }} className="kd-btn-white relative z-10 !h-9 !gap-1 !px-3 !text-[13.5px]">
+          <Icon name="chat" className="!text-[17px]" />
+          Ask
+        </Link>
       </div>
-    </Link>
+    </div>
   );
 }
 

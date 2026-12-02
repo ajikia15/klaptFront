@@ -22,6 +22,7 @@ export function useSaveListing(laptopId?: number) {
         cores: parseInt(formData.cores),
         threads: parseInt(formData.threads),
         year: parseInt(formData.year),
+        competitorPrice: formData.competitorPrice ? parseInt(formData.competitorPrice) : null,
         images: formData.images?.length ? formData.images : ["https://placehold.co/800x600/111827/444?text=No+Image"],
       };
       const saved = laptopId ? await updateLaptop({ data: { id: laptopId, data } }) : await createLaptop({ data });

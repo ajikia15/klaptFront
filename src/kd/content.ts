@@ -53,3 +53,14 @@ export const FAQ = [
   { q: "How do I pay?", a: "By bank transfer, once you've seen the laptop and you like it. We don't take payment on the site." },
   { q: "Can you bring the laptop to me?", a: "Yes, around Tbilisi. Or you can come to us and see it." },
 ];
+
+// Buyers reviews for the strip in Reviews.tsx. Real ones only, with the buyer's permission and photo; never invent one.
+// While this is empty the strip renders nothing.
+export type Review = {
+  name: string; // shown on the white tag over the photo
+  photo: string; // the buyer's photo, URL
+  quote: string; // their words
+  rating: 1 | 2 | 3 | 4 | 5;
+  laptopId: number; // the listing they bought; its photo, name and price come from the shop
+};
+export const REVIEWS: Review[] = [];
