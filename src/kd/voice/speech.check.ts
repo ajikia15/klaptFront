@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types src/kd/voice/speech.check.ts
 import assert from "node:assert/strict";
-import { GAP, fit, followUps, heard, plainCodes, screens, sentences, speakable, transcript, wav } from "./speech.ts";
+import { GAP, clipDb, fit, followUps, frameDb, heard, plainCodes, roomDb, screens, sentences, speakable, transcript, wav } from "./speech.ts";
 
 assert.equal(speakable("The [l:3|Lenovo Legion 5] is 2,500 ₾. **Light** too.\n[f:Anything lighter?|Compare]"), "The Lenovo Legion 5 is 2,500 lari. Light too.");
 assert.equal(speakable("Or the [l:4], if you game. [Gaming|Study]"), "Or the, if you game."); // a bare code or a stray bracket is never read
@@ -41,3 +41,12 @@ const tr = transcript([
 ]);
 assert.deepEqual(tr.map((l) => `${l.at} ${l.who}: ${l.text}`), ["0:00 Shopper said: a gaming laptop", "0:01 Kaido: Two good fits.", "0:01 Cards: #73", "0:02 : Shopper talked over Kaido", "1:05 Card: games"]);
 console.log("speech.check ok");
+
+// Room loudness: a tone at 0.5 amplitude is about -9 dB, silence far below; the room is the median, the clip its loud frames.
+const tone = (n: number, a: number) => Float32Array.from({ length: n }, (_, i) => a * Math.sin(i / 3));
+assert.ok(Math.abs(frameDb(tone(512, 0.5)) + 9) < 1, String(frameDb(tone(512, 0.5))));
+assert.ok(frameDb(new Float32Array(512)) < -100);
+assert.equal(roomDb([-60, -50, -40]), -50);
+const mix = new Float32Array(512 * 10); mix.set(tone(512 * 2, 0.5)); // two loud frames, eight silent
+assert.ok(clipDb(mix) > -12, "the loud part sets a clip's level, not its pauses");
+assert.ok(transcript([{ t: 0, k: "drop", db: -40, room: -38 }])[0].text.includes("no louder than the room"));

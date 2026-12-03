@@ -88,6 +88,7 @@ export const heard = (segments: Segment[], prompt: string) =>
 export type Screen = { phase: string; line: string; cards: number[]; guide: string | null; compare: [number, number] | null; pills: string[] };
 export type Note =
   | ({ k: "screen" } & Screen)
+  | { k: "drop"; db: number; room: number } // a sound not clearly louder than the room: not sent to Whisper
   | { k: "heard" | "tap"; text: string }
   | { k: "cut" }
   | { k: "timing"; stt: number; llm: number; tts: number; gen: number; total: number }
@@ -120,6 +121,7 @@ export function transcript(ev: Ev[]) {
     else if (e.k === "tap") at("Shopper tapped", e.text);
     else if (e.k === "cut") at("", "Shopper talked over Kaido");
     else if (e.k === "error") at("Error", e.why);
+    else if (e.k === "drop") at("", `Ignored a sound no louder than the room (${e.db} dB, room ${e.room} dB)`);
     else if (e.k === "timing") at("", `First sound ${e.total} ms after they stopped (to text ${e.stt}, first word ${e.llm}, voice ${e.tts})`);
     else if (e.k === "screen") {
       if (e.phase === "talking" && e.line && e.line !== said) at("Kaido", (said = e.line));
@@ -133,3 +135,26 @@ export function transcript(ev: Ev[]) {
   }
   return out;
 }
+
+// Room loudness (owner 2026-12-03: in a loud room, music was answered instead of him). The shopper talks into the
+// phone, so their voice reaches the mic far louder than music or a TV across the room. A turn counts only when it is
+// clearly louder than the room's usual level. Levels are in dB of the mic signal (0 = full scale).
+export const frameDb = (f: Float32Array) => {
+  let s = 0;
+  for (let i = 0; i < f.length; i++) s += f[i] * f[i];
+  return 10 * Math.log10(s / Math.max(1, f.length) + 1e-12);
+};
+export const pct = (xs: number[], p: number) => {
+  if (!xs.length) return -120;
+  const a = [...xs].sort((x, y) => x - y);
+  return a[Math.min(a.length - 1, Math.floor(p * a.length))];
+};
+// A clip's level: its loud frames (90th percentile), so pauses between words don't pull it down.
+export const clipDb = (clip: Float32Array, size = 512) => {
+  const ds: number[] = [];
+  for (let i = 0; i + size <= clip.length; i += size) ds.push(frameDb(clip.subarray(i, i + size)));
+  return pct(ds, 0.9);
+};
+// The room's usual level: the median of the last few seconds of frames, so steady music sets it and a short voice
+// doesn't. ponytail: a plain median over a ring of frames; tune ROOM_FRAMES / the margin from the voice log's numbers.
+export const roomDb = (recent: number[]) => pct(recent, 0.5);

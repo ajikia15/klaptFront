@@ -16,7 +16,7 @@ import { AnalyserLevels, type LevelSource } from "../orb/audio";
 import { BudgetCard, Compare, Rec, UseTiles, type Brief } from "../AskCards";
 import { CHOICES, ChoiceCard, askOf, isCard } from "../Choices";
 import { Circle, money } from "../ui";
-import { fit, followUps, plainCodes, sentences, speakable, wav, type Ev, type Note, type Screen } from "./speech";
+import { clipDb, fit, followUps, frameDb, plainCodes, roomDb, sentences, speakable, wav, type Ev, type Note, type Screen } from "./speech";
 
 // Knobs. SILENCE is the biggest single wait in a turn (the library's default is 1400 ms); too short and people
 // get cut off mid-thought. ponytail: a fixed pause; Smart Turn (an open end-of-turn model) if cut-offs show up.
@@ -24,6 +24,17 @@ const SILENCE = 550;
 const LISTEN = { positiveSpeechThreshold: 0.3, negativeSpeechThreshold: 0.25 };
 // While Kaido talks: its own voice leaking into the mic (no echo cancellation) must not count as the shopper.
 const OVER = { positiveSpeechThreshold: 0.6, negativeSpeechThreshold: 0.45 };
+// Loud rooms (owner 2026-12-03: music was answered instead of him). A turn counts only when it's MARGIN dB louder
+// than the room's usual level: the shopper talks into the phone, music and TVs are across the room. A room at LOUD dB
+// or more also listens strictly, like while Kaido talks, and needs a longer stretch of speech. Calibration knobs: the
+// voice log's "Ignored a sound" lines show both numbers; raise MARGIN if music still gets through, lower it if the
+// shopper gets ignored.
+const MARGIN = 8;
+const LOUD = -45;
+const ROOM_FRAMES = 190; // about 6 s of the detector's 32 ms frames
+const CALM = { ...LISTEN, minSpeechMs: 250 };
+const STRICT = { ...OVER, minSpeechMs: 400 };
+const NOISY = "It's loud here. Hold the phone closer when you speak.";
 const AGAIN = "Sorry, I didn't catch that. Could you say it again?";
 const IDLE = 60_000; // this long without the shopper speaking: pause and close the mic
 const MIC = "Kaido needs the microphone for voice. Allow it in the browser, or type instead.";
@@ -150,12 +161,16 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
     let chain: Promise<unknown> = Promise.resolve(); // playback order
     let t = { end: 0, heard: 0, tok: 0 };
     let idle: ReturnType<typeof setTimeout> | undefined;
+    // The room: the last few seconds of frame levels, its usual level, whether it's loud, and the level when a sound began.
+    const recent: number[] = [];
+    let room = -120, loud = false, roomAtStart = -120, drops = 0;
+    const peak = () => Math.max(...recent.slice(-8));
 
     const go = (p: Phase) => {
       state = p;
       setPhase(p);
       if (p !== "listening") setPills([]);
-      vad?.setOptions(p === "talking" ? OVER : LISTEN);
+      vad?.setOptions(p === "talking" ? OVER : loud ? STRICT : CALM);
       clearTimeout(idle);
       if (p === "listening") idle = setTimeout(() => pause("Paused. Tap to keep talking."), IDLE);
     };
@@ -426,7 +441,18 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
           preSpeechPadMs: 300,
           ...LISTEN,
           // First sound while Kaido talks: duck at once; real speech: stop; a cough: back to full.
+          onFrameProcessed: (_p, frame) => {
+            recent.push(frameDb(frame));
+            if (recent.length > ROOM_FRAMES) recent.shift();
+            if (recent.length % 16) return;
+            room = roomDb(recent);
+            if (room >= LOUD !== loud) {
+              loud = room >= LOUD;
+              if (state === "listening") vad?.setOptions(loud ? STRICT : CALM);
+            }
+          },
           onSpeechStart: () => {
+            roomAtStart = room;
             clearTimeout(idle);
             if (state === "talking") gain.gain.setTargetAtTime(0.25, ac.currentTime, 0.03);
           },
@@ -435,10 +461,23 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
             if (state === "listening") go("listening"); // the quiet minute starts over
           },
           onSpeechRealStart: () => {
+            // Music or a TV doesn't talk over Kaido: only a voice clearly louder than the room interrupts.
+            if (peak() < roomAtStart + MARGIN) return;
             if (state === "talking" || state === "thinking") interrupt();
           },
           onSpeechEnd: (clip: Float32Array) => {
             if (dead || state === "loading" || state === "error" || state === "paused") return;
+            const db = clipDb(clip);
+            if (db < roomAtStart + MARGIN) {
+              // Not clearly louder than the room: someone else, a TV, music. Never sent to Whisper.
+              note({ k: "drop", db: Math.round(db), room: Math.round(roomAtStart) });
+              gain.gain.setTargetAtTime(1, ac.currentTime, 0.05);
+              if (state !== "listening") return;
+              go("listening"); // the quiet minute starts over
+              if (++drops >= 3) setLine(NOISY);
+              return;
+            }
+            drops = 0;
             const id = next();
             t = { end: performance.now(), heard: 0, tok: 0 };
             go("thinking");
