@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useNavigate, useRouteContext, useSearch } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ArrowDown, ArrowLeft, AudioLines, Plus, Square, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { LaptopT } from "@/interfaces/laptopT";
@@ -8,7 +7,6 @@ import { MAX, useConversation, type ChatCtx, type Msg } from "@/components/chat/
 import { Circle, Icon, money } from "./ui";
 import { BudgetCard, Compare, Rec, USES, UseTiles, useLaptop, type Brief } from "./AskCards";
 import { CHOICES, ChoiceCard, answerOf, askOf, isCard } from "./Choices";
-import { getVoiceOn, toggleVoice } from "@/server/voicelog";
 
 // The voice models and their code load only when Voice is pressed.
 const VoiceMode = lazy(() => import("./voice/VoiceMode"));
@@ -85,20 +83,15 @@ function briefOf(msgs: Msg[]): Brief {
   return b;
 }
 
-// The Groq voice switch, inside voice mode above the orb (owner 2026-12-03), for the admin only (where the orb skin switcher was): Groq's voice spends a
-// small free quota, so it's on just for a demo. Off, voice mode still hears and answers, as text, with no sound at all.
-function VoiceSwitch({ on }: { on: boolean }) {
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const set = async (v: boolean) => {
-    if (busy || v === on) return;
-    setBusy(true);
-    qc.setQueryData(["voice-on"], await toggleVoice({ data: { on: v } }).finally(() => setBusy(false)));
-  };
+// The Groq voice switch, inside voice mode above the orb, for every visitor (owner 2026-12-03). Each visitor's own
+// choice, kept in their browser; Silent by default. Silent: voice mode still hears and answers, as text, no sound.
+// ponytail: anyone choosing Groq voice spends the shared Groq quota; the per-IP limit on /api/voice/say caps it.
+const GROQ_KEY = "kaido-groq-voice";
+function VoiceSwitch({ on, set }: { on: boolean; set: (v: boolean) => void }) {
   return (
     <div role="group" aria-label="Kaido's voice" className="flex gap-0.5 rounded-full bg-[#18181b] p-[3px] text-[13px] font-bold shadow-[0_4px_16px_#0003]">
       {[false, true].map((v) => (
-        <button key={String(v)} type="button" aria-pressed={on === v} disabled={busy} onClick={() => set(v)} className={`rounded-full px-3 py-1.5 transition-colors ${on === v ? "bg-white text-[#18181b]" : "text-white"}`}>
+        <button key={String(v)} type="button" aria-pressed={on === v} onClick={() => set(v)} className={`rounded-full px-3 py-1.5 transition-colors ${on === v ? "bg-white text-[#18181b]" : "text-white"}`}>
           {v ? "Groq voice" : "Silent"}
         </button>
       ))}
@@ -138,9 +131,23 @@ export default function AskScreen() {
   const [away, setAway] = useState(false); // the reader scrolled up: the down button shows
   const [used, setUsed] = useState(false); // the field was used: on phones the AI line gives its room back
   const [voice, setVoice] = useState(false);
-  // Whether Kaido speaks: with Groq's voice when the admin has it on (a demo), else silently, as text.
-  const voiceOn = useQuery({ queryKey: ["voice-on"], queryFn: () => getVoiceOn(), staleTime: 60_000 }).data;
-  const admin = useRouteContext({ from: "__root__", select: (c) => !!c.user?.admin });
+  // Whether Kaido speaks with Groq's voice: this visitor's own choice, remembered in their browser.
+  const [groq, setGroq] = useState(false);
+  useEffect(() => {
+    try {
+      setGroq(localStorage.getItem(GROQ_KEY) === "1");
+    } catch {
+      /* no storage (private mode): stays Silent */
+    }
+  }, []);
+  const chooseGroq = (v: boolean) => {
+    setGroq(v);
+    try {
+      localStorage.setItem(GROQ_KEY, v ? "1" : "0");
+    } catch {
+      /* no storage: the choice lasts this visit */
+    }
+  };
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -479,7 +486,7 @@ export default function AskScreen() {
       </div>
       {voice && (
         <Suspense fallback={null}>
-          <VoiceMode msgs={msgs} push={push} ids={logIds} ctx={ctx} groq={!!voiceOn} switcher={admin && voiceOn !== undefined ? <VoiceSwitch on={voiceOn} /> : null} onClose={() => setVoice(false)} />
+          <VoiceMode msgs={msgs} push={push} ids={logIds} ctx={ctx} groq={groq} switcher={<VoiceSwitch on={groq} set={chooseGroq} />} onClose={() => setVoice(false)} />
         </Suspense>
       )}
     </div>

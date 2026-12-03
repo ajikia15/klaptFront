@@ -4,16 +4,6 @@ import { z } from "zod";
 import { requireAdmin } from "./session.server";
 import { all, one } from "./db.server";
 import type { Ev } from "@/kd/voice/speech";
-import { setVoiceOn, voiceOn } from "./voice.server";
-
-// The voice switch: anyone may ask whether voice is on (the Voice button shows only then); only the admin flips it.
-export const getVoiceOn = createServerFn({ method: "GET" }).handler(() => voiceOn());
-export const toggleVoice = createServerFn({ method: "POST" })
-  .validator(z.object({ on: z.boolean() }))
-  .handler(async ({ data }) => {
-    await requireAdmin();
-    return setVoiceOn(data.on);
-  });
 
 // ponytail: the latest 100, no paging; add paging when 30 days hold more than that.
 export const listVoice = createServerFn({ method: "GET" }).handler(async () => {

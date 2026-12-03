@@ -3,7 +3,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { enabled, limited } from "@/server/chat/chat.server";
-import { voiceOn } from "@/server/voice.server";
 
 // Orpheus English voices: autumn, diana, hannah, austin, daniel, troy.
 const VOICE = "daniel";
@@ -16,7 +15,7 @@ export const Route = createFileRoute("/api/voice/say")({
         if (request.headers.get("sec-fetch-site") !== "same-origin") return new Response(null, { status: 403 });
         if (limited(`voice:${request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local"}`, Date.now(), 40)) return new Response(null, { status: 429 });
         const key = process.env.GROQ_API_KEY;
-        if (!enabled() || !key || !(await voiceOn())) return new Response(null, { status: 503 }); // off: the admin's Groq voice switch (voice mode stays silent)
+        if (!enabled() || !key) return new Response(null, { status: 503 }); // the client asks only when its visitor chose Groq voice
         const body = Body.safeParse(await request.json().catch(() => null));
         if (!body.success) return new Response(null, { status: 400 });
 

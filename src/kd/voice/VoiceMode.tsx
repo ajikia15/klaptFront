@@ -43,8 +43,8 @@ type Props = {
   ctx?: ChatCtx;
   onClose: () => void;
   replay?: (Partial<Screen> & { t: number })[]; // a logged session's screens: no mic, no voice, nothing logged
-  groq?: boolean; // Kaido speaks with Groq Orpheus (the admin's switch, for demos); else no sound, the answer shows as text
-  switcher?: ReactNode; // the admin's "Silent / Groq voice" switch, shown above the orb
+  groq?: boolean; // Kaido speaks with Groq Orpheus (the visitor chose it with the switch); else no sound, the answer shows as text
+  switcher?: ReactNode; // the "Silent / Groq voice" switch, shown above the orb to every visitor
 };
 
 export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq = false, switcher }: Props) {
