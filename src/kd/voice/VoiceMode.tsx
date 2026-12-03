@@ -6,7 +6,7 @@
 // A minute of quiet, or a goodbye, pauses it: the mic closes until a tap. Turns join the chat's history (push), so text
 // and voice share one conversation. Every session is logged (/api/voice/log: what the screen showed, what was heard,
 // taps, cuts, timings) and replays here from the admin (/admin/voice).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Columns2, Mic, X } from "lucide-react";
 import type { MicVAD } from "@ricky0123/vad-web";
 import type { ChatCtx, Msg } from "@/components/chat/useConversation";
@@ -44,9 +44,10 @@ type Props = {
   onClose: () => void;
   replay?: (Partial<Screen> & { t: number })[]; // a logged session's screens: no mic, no voice, nothing logged
   groq?: boolean; // Kaido speaks with Groq Orpheus (the admin's switch, for demos); else no sound, the answer shows as text
+  switcher?: ReactNode; // the admin's "Silent / Groq voice" switch, shown above the orb
 };
 
-export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq = false }: Props) {
+export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq = false, switcher }: Props) {
   const [phase, setPhase] = useState<Phase>("loading");
   const [line, setLine] = useState("");
   const [cards, setCards] = useState<number[]>([]);
@@ -511,6 +512,7 @@ export default function VoiceMode({ msgs, push, ids, ctx, onClose, replay, groq 
 
       {/* Orb, caption and the card slot sit low, close to the buttons; a tall card pushes the orb up, then scrolls. */}
       <div className={`flex min-h-0 w-full max-w-[440px] flex-1 flex-col items-center ${busy ? "justify-end" : "justify-center"}`}>
+        {switcher && <div className="mb-5 shrink-0">{switcher}</div>}
         <div className="shrink-0">
           <Orb
             size={busy ? 104 : orb}

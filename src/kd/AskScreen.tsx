@@ -85,7 +85,7 @@ function briefOf(msgs: Msg[]): Brief {
   return b;
 }
 
-// The Groq voice switch, top centre of /ask, for the admin only (where the orb skin switcher was): Groq's voice spends a
+// The Groq voice switch, inside voice mode above the orb (owner 2026-12-03), for the admin only (where the orb skin switcher was): Groq's voice spends a
 // small free quota, so it's on just for a demo. Off, voice mode still hears and answers, as text, with no sound at all.
 function VoiceSwitch({ on }: { on: boolean }) {
   const qc = useQueryClient();
@@ -96,7 +96,7 @@ function VoiceSwitch({ on }: { on: boolean }) {
     qc.setQueryData(["voice-on"], await toggleVoice({ data: { on: v } }).finally(() => setBusy(false)));
   };
   return (
-    <div role="group" aria-label="Kaido's voice" className="fixed top-5 left-1/2 z-[9999] flex -translate-x-1/2 gap-0.5 rounded-full bg-[#18181b] p-[3px] text-[13px] font-bold shadow-[0_4px_16px_#0003]">
+    <div role="group" aria-label="Kaido's voice" className="flex gap-0.5 rounded-full bg-[#18181b] p-[3px] text-[13px] font-bold shadow-[0_4px_16px_#0003]">
       {[false, true].map((v) => (
         <button key={String(v)} type="button" aria-pressed={on === v} disabled={busy} onClick={() => set(v)} className={`rounded-full px-3 py-1.5 transition-colors ${on === v ? "bg-white text-[#18181b]" : "text-white"}`}>
           {v ? "Groq voice" : "Silent"}
@@ -243,7 +243,6 @@ export default function AskScreen() {
 
   return (
     <div ref={root} className="fixed inset-x-0 top-[var(--vvt,0px)] mx-auto flex h-[var(--vvh,100dvh)] w-full max-w-[640px] flex-col overflow-hidden">
-      {admin && voiceOn !== undefined && <VoiceSwitch on={voiceOn} />}
       <div className="flex shrink-0 items-center gap-3 pt-3 pr-5 pl-3">
         <Circle label="Back" onClick={back}>
           <ArrowLeft size={22} strokeWidth={1.7} />
@@ -480,7 +479,7 @@ export default function AskScreen() {
       </div>
       {voice && (
         <Suspense fallback={null}>
-          <VoiceMode msgs={msgs} push={push} ids={logIds} ctx={ctx} groq={!!voiceOn} onClose={() => setVoice(false)} />
+          <VoiceMode msgs={msgs} push={push} ids={logIds} ctx={ctx} groq={!!voiceOn} switcher={admin && voiceOn !== undefined ? <VoiceSwitch on={voiceOn} /> : null} onClose={() => setVoice(false)} />
         </Suspense>
       )}
     </div>
