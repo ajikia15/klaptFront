@@ -85,7 +85,7 @@ const SCREEN_SIZE_OPTIONS = [
 const str = (v?: string | number) => (v == null ? "" : String(v));
 
 // Add form when `laptop` is absent, edit form for it otherwise.
-export default function ListingForm({ laptop }: { laptop?: LaptopT }) {
+export default function ListingForm({ laptop, prefill }: { laptop?: LaptopT; prefill?: Partial<LaptopT> }) {
   const { t } = useTranslation();
   const { formStatus, errorMessage, saveListing } = useSaveListing(laptop?.id);
   const {
@@ -101,13 +101,13 @@ export default function ListingForm({ laptop }: { laptop?: LaptopT }) {
 
   const form = useForm({
     defaultValues: {
-      title: str(laptop?.title),
+      title: str(laptop?.title ?? prefill?.title),
       price: str(laptop?.price),
       brand: str(laptop?.brand),
       model: str(laptop?.model),
-      shortDesc: str(laptop?.shortDesc),
+      shortDesc: str(laptop?.shortDesc ?? prefill?.shortDesc),
       gpuBrand: str(laptop?.gpuBrand),
-      gpuModel: str(laptop?.gpuModel),
+      gpuModel: str(laptop?.gpuModel ?? prefill?.gpuModel),
       graphicsType: str(laptop?.graphicsType),
       vram: str(laptop?.vram),
       backlightType: str(laptop?.backlightType),
@@ -145,7 +145,7 @@ export default function ListingForm({ laptop }: { laptop?: LaptopT }) {
           return;
         }
         await saveListing({ ...value, images: uploadedImages });
-      } catch (error) {
+      } catch {
         // Error is already handled in the hook
       }
     },

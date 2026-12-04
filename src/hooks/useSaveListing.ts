@@ -12,10 +12,12 @@ export function useSaveListing(laptopId?: number) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- loose form values, zod checks them server side
   const saveListing = async (formData: Record<string, any>) => {
     try {
       setFormStatus("submitting");
       // ponytail: form values are loosely typed; the server fn's zod validator is the real check.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see above
       const data: any = {
         ...formData,
         price: parseFloat(formData.price),

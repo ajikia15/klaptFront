@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS "voice_log" ("sid" text NOT NULL, "at" text NOT NULL,
 CREATE INDEX IF NOT EXISTS "voice_log_sid" ON "voice_log" ("sid");
 CREATE INDEX IF NOT EXISTS "voice_log_at" ON "voice_log" ("at");
 CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer NOT NULL, "up" boolean NOT NULL, "at" text NOT NULL, PRIMARY KEY ("chatId", "n"));
+-- eBay deals (admin /admin/deals). The ebaywatch scanner on the home server writes ebay_deals each cycle and reads
+-- ebay_deal_actions back; either side may create them first, so the schema must stay identical in both.
+-- Times are Unix seconds. flags: JSON array of strings. discount: fraction under similar listings (0.48).
+CREATE TABLE IF NOT EXISTS ebay_deals (item_id TEXT PRIMARY KEY, pile TEXT, name TEXT, specs TEXT, gpu TEXT, kind TEXT, best_offer INTEGER, ask REAL, send REAL, total REAL, cap REAL, median REAL, discount REAL, admits TEXT, flags TEXT, seller TEXT, listed_at TEXT, url TEXT, image_url TEXT, updated_at INTEGER, expires_at INTEGER);
+CREATE TABLE IF NOT EXISTS ebay_deal_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT, action TEXT, reason TEXT, source TEXT, at INTEGER);
+CREATE INDEX IF NOT EXISTS ebay_deal_actions_item ON ebay_deal_actions (item_id);
 `).then(() =>
   // Columns added after the table existed. SQLite has no ADD COLUMN IF NOT EXISTS, so a duplicate is fine.
   Promise.all(
@@ -39,6 +45,7 @@ CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer 
   ),
 );
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- rows are untyped SQL results
 type Row = Record<string, any>;
 export type Param = InValue;
 export const all = async (sql: string, ...args: Param[]) => (await ready, (await db.execute({ sql, args })).rows as unknown as Row[]);

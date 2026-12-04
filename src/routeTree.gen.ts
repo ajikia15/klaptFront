@@ -26,6 +26,7 @@ import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as LaptopLaptopIdRouteImport } from './routes/laptop.$laptopId'
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
 import { Route as AuthedAdminAddListingRouteImport } from './routes/_authed/admin/add-listing'
+import { Route as AuthedAdminDealsRouteImport } from './routes/_authed/admin/deals'
 import { Route as AuthedAdminListingsRouteImport } from './routes/_authed/admin/listings'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiChatFeedbackRouteImport } from './routes/api/chat.feedback'
@@ -121,6 +122,11 @@ const AuthedAdminAddListingRoute = AuthedAdminAddListingRouteImport.update({
   path: '/add-listing',
   getParentRoute: () => AuthedAdminRouteRoute,
 } as any)
+const AuthedAdminDealsRoute = AuthedAdminDealsRouteImport.update({
+  id: '/deals',
+  path: '/deals',
+  getParentRoute: () => AuthedAdminRouteRoute,
+} as any)
 const AuthedAdminListingsRoute = AuthedAdminListingsRouteImport.update({
   id: '/listings',
   path: '/listings',
@@ -189,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRouteWithChildren
   '/laptop/$laptopId': typeof LaptopLaptopIdRoute
   '/admin/add-listing': typeof AuthedAdminAddListingRoute
+  '/admin/deals': typeof AuthedAdminDealsRoute
   '/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRouteWithChildren
   '/laptop/$laptopId': typeof LaptopLaptopIdRoute
   '/admin/add-listing': typeof AuthedAdminAddListingRoute
+  '/admin/deals': typeof AuthedAdminDealsRoute
   '/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
@@ -246,6 +254,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRouteWithChildren
   '/laptop/$laptopId': typeof LaptopLaptopIdRoute
   '/_authed/admin/add-listing': typeof AuthedAdminAddListingRoute
+  '/_authed/admin/deals': typeof AuthedAdminDealsRoute
   '/_authed/admin/listings': typeof AuthedAdminListingsRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
@@ -276,6 +285,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/laptop/$laptopId'
     | '/admin/add-listing'
+    | '/admin/deals'
     | '/admin/listings'
     | '/api/auth/google'
     | '/api/chat/feedback'
@@ -303,6 +313,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/laptop/$laptopId'
     | '/admin/add-listing'
+    | '/admin/deals'
     | '/admin/listings'
     | '/api/auth/google'
     | '/api/chat/feedback'
@@ -332,6 +343,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/laptop/$laptopId'
     | '/_authed/admin/add-listing'
+    | '/_authed/admin/deals'
     | '/_authed/admin/listings'
     | '/api/auth/google'
     | '/api/chat/feedback'
@@ -485,6 +497,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminAddListingRouteImport
       parentRoute: typeof AuthedAdminRouteRoute
     }
+    '/_authed/admin/deals': {
+      id: '/_authed/admin/deals'
+      path: '/deals'
+      fullPath: '/admin/deals'
+      preLoaderRoute: typeof AuthedAdminDealsRouteImport
+      parentRoute: typeof AuthedAdminRouteRoute
+    }
     '/_authed/admin/listings': {
       id: '/_authed/admin/listings'
       path: '/listings'
@@ -560,6 +579,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedAdminRouteRouteChildren {
   AuthedAdminAddListingRoute: typeof AuthedAdminAddListingRoute
+  AuthedAdminDealsRoute: typeof AuthedAdminDealsRoute
   AuthedAdminListingsRoute: typeof AuthedAdminListingsRoute
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
   AuthedAdminEditListingLaptopIdRoute: typeof AuthedAdminEditListingLaptopIdRoute
@@ -569,6 +589,7 @@ interface AuthedAdminRouteRouteChildren {
 
 const AuthedAdminRouteRouteChildren: AuthedAdminRouteRouteChildren = {
   AuthedAdminAddListingRoute: AuthedAdminAddListingRoute,
+  AuthedAdminDealsRoute: AuthedAdminDealsRoute,
   AuthedAdminListingsRoute: AuthedAdminListingsRoute,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
   AuthedAdminEditListingLaptopIdRoute: AuthedAdminEditListingLaptopIdRoute,

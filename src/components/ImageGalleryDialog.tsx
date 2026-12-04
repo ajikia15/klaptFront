@@ -180,7 +180,7 @@ export const ImageGalleryDialog: React.FC<ImageGalleryDialogProps> = ({
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  emblaApi && emblaApi.scrollTo(idx);
+                  emblaApi?.scrollTo(idx);
                 }}
                 aria-label={`Go to image ${idx + 1}`}
                 tabIndex={0}
@@ -195,7 +195,7 @@ export const ImageGalleryDialog: React.FC<ImageGalleryDialogProps> = ({
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  emblaApi && emblaApi.scrollTo(idx);
+                  emblaApi?.scrollTo(idx);
                 }}
                 onMouseEnter={() => emblaApi && emblaApi.scrollTo(idx)}
                 className={`border-2 rounded-md overflow-hidden transition-all duration-200 focus:outline-none ${selectedIndex === idx ? 'border-purple-400 shadow-lg' : 'border-transparent opacity-70 hover:opacity-100'}`}
@@ -223,12 +223,12 @@ export const ImageGalleryDialog: React.FC<ImageGalleryDialogProps> = ({
     <>
       <span onClick={(e) => e.stopPropagation()}>
         {React.isValidElement(trigger)
-          ? React.cloneElement(trigger as React.ReactElement<any>, {
+          ? React.cloneElement(trigger as React.ReactElement<{ onClick?: (e: React.MouseEvent) => void }>, {
               onClick: (e: React.MouseEvent) => {
                 e.stopPropagation();
                 setOpen(true);
                 const orig = (
-                  trigger as React.ReactElement & { props?: { onClick?: any } }
+                  trigger as React.ReactElement & { props?: { onClick?: (e: React.MouseEvent) => void } }
                 ).props?.onClick;
                 if (typeof orig === 'function') orig(e);
               },

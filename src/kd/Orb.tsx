@@ -15,7 +15,9 @@ let look: Look = "S1";
 try {
   const saved = typeof window === "undefined" ? null : localStorage.getItem("orb-look");
   if (saved && saved in LOOKS) look = saved as Look;
-} catch {}
+} catch {
+  // no storage (private mode): keep the default look
+}
 
 // Still CSS-like sphere when WebGL is off.
 function fallback(c: HTMLCanvasElement) {
