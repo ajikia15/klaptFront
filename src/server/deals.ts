@@ -75,15 +75,18 @@ export const actOnDeal = createServerFn({ method: "POST" })
       item_id: z.string().min(1).max(40),
       action: z.enum(["sent", "asked", "bought", "pass"]),
       reason: z.enum(["price", "condition", "model", "seller"]).optional(),
+      note: z.string().trim().max(1000).optional(), // pass only: the admin's own words, read by the scanner
     }),
   )
   .handler(async ({ data }) => {
     await requireAdmin();
+    const note = data.note || null;
     await run(
-      `INSERT INTO ebay_deal_actions (item_id, action, reason, source, at) VALUES (?, ?, ?, 'kaido', ?)`,
+      `INSERT INTO ebay_deal_actions (item_id, action, reason, source, at, note) VALUES (?, ?, ?, 'kaido', ?, ?)`,
       data.item_id,
       data.action,
-      data.reason ?? null,
+      data.reason ?? (note ? "other" : null), // a note with no chip is reason 'other'
       Math.floor(Date.now() / 1000),
+      note,
     );
   });

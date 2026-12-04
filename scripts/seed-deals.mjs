@@ -21,7 +21,7 @@ const DEALS = [
 
 await db.executeMultiple(`
 CREATE TABLE IF NOT EXISTS ebay_deals (item_id TEXT PRIMARY KEY, pile TEXT, name TEXT, specs TEXT, gpu TEXT, kind TEXT, best_offer INTEGER, ask REAL, send REAL, total REAL, cap REAL, median REAL, discount REAL, admits TEXT, flags TEXT, seller TEXT, listed_at TEXT, url TEXT, image_url TEXT, updated_at INTEGER, expires_at INTEGER);
-CREATE TABLE IF NOT EXISTS ebay_deal_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT, action TEXT, reason TEXT, source TEXT, at INTEGER);
+CREATE TABLE IF NOT EXISTS ebay_deal_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT, action TEXT, reason TEXT, source TEXT, at INTEGER, note TEXT);
 `);
 for (const [id, pile, name, specs, gpu, kind, bo, ask, send, total, cap, median, disc, admits, flags, seller, age, img] of DEALS) {
   await db.execute({ sql: `DELETE FROM ebay_deal_actions WHERE item_id = ?`, args: [id] });
