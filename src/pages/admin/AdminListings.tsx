@@ -47,12 +47,17 @@ export default function AdminListings() {
           <h2 className="text-2xl font-bold text-white">Listings</h2>
         </div>
 
-        <Link to="/admin/add-listing">
+        <div className="flex gap-2">
+          <Link to="/admin/deals">
+            <Button variant={"outline"}>eBay deals</Button>
+          </Link>
+          <Link to="/admin/add-listing">
           <Button variant={"outline"}>
             <span>Add listing</span>
             <Plus size={18} />
           </Button>
         </Link>
+        </div>
       </div>
 
       <div className="border-neutral-700/30 overflow-x-auto rounded-lg border">
