@@ -27,18 +27,19 @@ CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer 
 -- ebay_deal_actions back; either side may create them first, so the schema must stay identical in both.
 -- Times are Unix seconds. flags: JSON array of strings. discount: fraction under similar listings (0.48).
 CREATE TABLE IF NOT EXISTS ebay_deals (item_id TEXT PRIMARY KEY, pile TEXT, name TEXT, specs TEXT, gpu TEXT, kind TEXT, best_offer INTEGER, ask REAL, send REAL, total REAL, cap REAL, median REAL, discount REAL, admits TEXT, flags TEXT, seller TEXT, listed_at TEXT, url TEXT, image_url TEXT, updated_at INTEGER, expires_at INTEGER);
-CREATE TABLE IF NOT EXISTS ebay_deal_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT, action TEXT, reason TEXT, source TEXT, at INTEGER);
+CREATE TABLE IF NOT EXISTS ebay_deal_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT, action TEXT, reason TEXT, source TEXT, at INTEGER, note TEXT);
 CREATE INDEX IF NOT EXISTS ebay_deal_actions_item ON ebay_deal_actions (item_id);
 `).then(() =>
   // Columns added after the table existed. SQLite has no ADD COLUMN IF NOT EXISTS, so a duplicate is fine.
   Promise.all(
     [
-      `"testResults" text NOT NULL DEFAULT ''`,
-      `"competitorPrice" integer`, // what another Georgian shop charges; null = unknown
-      `"competitorShop" text NOT NULL DEFAULT ''`,
-      `"onlyInGeorgia" boolean NOT NULL DEFAULT 0`,
+      `"laptop" ADD COLUMN "testResults" text NOT NULL DEFAULT ''`,
+      `"laptop" ADD COLUMN "competitorPrice" integer`, // what another Georgian shop charges; null = unknown
+      `"laptop" ADD COLUMN "competitorShop" text NOT NULL DEFAULT ''`,
+      `"laptop" ADD COLUMN "onlyInGeorgia" boolean NOT NULL DEFAULT 0`,
+      `ebay_deal_actions ADD COLUMN note TEXT`, // admin's written reason for a pass; the scanner reads it too
     ].map((col) =>
-      db.execute(`ALTER TABLE "laptop" ADD COLUMN ${col}`).catch((e) => {
+      db.execute(`ALTER TABLE ${col}`).catch((e) => {
         if (!/duplicate column/i.test(String(e))) throw e;
       }),
     ),

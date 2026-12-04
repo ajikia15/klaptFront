@@ -16,6 +16,7 @@ const PILES: { key: Pile; label: string; done: string; action: "sent" | "asked" 
   { key: "over", label: "Over cap", done: "Bought", action: "bought" },
 ];
 const REASONS = ["price", "condition", "model", "seller"] as const;
+type Reason = (typeof REASONS)[number];
 
 const usd = (n: number) => "$" + Math.round(n).toLocaleString("en-US");
 const ago = (sec: number) => {
@@ -37,10 +38,10 @@ function Deals() {
   const [gone, setGone] = useState<string[]>([]); // decided here, before the reload confirms it
   const live = deals.filter((d) => !gone.includes(d.item_id));
 
-  async function act(d: Deal, action: "sent" | "asked" | "bought" | "pass", reason?: (typeof REASONS)[number]) {
+  async function act(d: Deal, action: "sent" | "asked" | "bought" | "pass", reason?: Reason, note?: string) {
     setGone((g) => [...g, d.item_id]);
     try {
-      await actOnDeal({ data: { item_id: d.item_id, action, reason } });
+      await actOnDeal({ data: { item_id: d.item_id, action, reason, note } });
     } catch (e) {
       setGone((g) => g.filter((id) => id !== d.item_id));
       alert("Couldn't save that: " + String(e));
@@ -99,8 +100,10 @@ function Deals() {
   );
 }
 
-function DealCard({ d, act }: { d: Deal; act: (d: Deal, a: "sent" | "asked" | "bought" | "pass", r?: (typeof REASONS)[number]) => void }) {
+function DealCard({ d, act }: { d: Deal; act: (d: Deal, a: "sent" | "asked" | "bought" | "pass", r?: Reason, note?: string) => void }) {
   const [passing, setPassing] = useState(false);
+  const [reason, setReason] = useState<Reason>();
+  const [note, setNote] = useState("");
   const pile = PILES.find((p) => p.key === d.pile)!;
   const label = d.kind === "AUCTION" ? "Bid" : d.send < d.ask ? "Offer" : "Buy";
   const gap = Math.round(d.cap - d.total);
@@ -122,12 +125,12 @@ function DealCard({ d, act }: { d: Deal; act: (d: Deal, a: "sent" | "asked" | "b
         <div className="min-w-0">
           <div className="leading-tight font-bold">{d.name}</div>
           <div className="mt-0.5 text-sm text-mute">{[d.specs, listed(d.listed_at)].filter(Boolean).join(" · ")}</div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
-            <b className="text-xl font-extrabold tabular-nums">
-              {label} {usd(label === "Buy" ? d.ask : d.send)}
-            </b>
-            {label !== "Buy" && <s className="text-sm text-mute">asks {usd(d.ask)}</s>}
-          </div>
+          <b className="mt-1.5 block text-xl font-extrabold tabular-nums">{usd(d.ask)}</b>
+          {label !== "Buy" && (
+            <div className="text-sm font-semibold tabular-nums">
+              {label} {usd(d.send)}
+            </div>
+          )}
           {fits ? (
             <div className="text-sm font-bold text-ok">
               {usd(d.total)} shipped · {gap >= 1 ? `${usd(gap)} under your ${usd(d.cap)} cap` : `fits your ${usd(d.cap)} cap`}
@@ -153,16 +156,44 @@ function DealCard({ d, act }: { d: Deal; act: (d: Deal, a: "sent" | "asked" | "b
       )}
 
       {passing ? (
-        <div>
-          <div className="mb-1.5 text-sm text-mute">Why pass?</div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            act(d, "pass", reason, note.trim() || undefined);
+          }}
+          className="flex flex-col gap-2"
+        >
+          <div className="text-sm text-mute">Why pass?</div>
           <div className="grid grid-cols-2 gap-2 min-[420px]:grid-cols-4">
             {REASONS.map((r) => (
-              <button key={r} type="button" onClick={() => act(d, "pass", r)} className={plain + " capitalize"}>
+              <button
+                key={r}
+                type="button"
+                aria-pressed={reason === r}
+                onClick={() => setReason(reason === r ? undefined : r)}
+                className={btn + " capitalize " + (reason === r ? "border-ink bg-ink text-white" : "border-line bg-white")}
+              >
                 {r}
               </button>
             ))}
           </div>
-        </div>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={1000}
+            rows={2}
+            placeholder="Why? (optional)"
+            aria-label="Why? (optional)"
+            className="w-full resize-y rounded-xl border border-line px-3 py-2 text-base"
+          />
+          <button
+            type="submit"
+            disabled={!reason && !note.trim()}
+            className={btn + " border-acc bg-acc text-white disabled:border-line disabled:bg-white disabled:text-mute"}
+          >
+            Save
+          </button>
+        </form>
       ) : (
         <div className="grid grid-cols-[1.3fr_1fr_1fr] gap-2">
           <a href={d.url} target="_blank" rel="noreferrer" className={btn + " grid place-items-center border-acc bg-acc text-white"}>
