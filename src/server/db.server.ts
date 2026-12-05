@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS "chat_feedback" ("chatId" text NOT NULL, "n" integer 
 CREATE TABLE IF NOT EXISTS ebay_deals (item_id TEXT PRIMARY KEY, pile TEXT, name TEXT, specs TEXT, gpu TEXT, kind TEXT, best_offer INTEGER, ask REAL, send REAL, total REAL, cap REAL, median REAL, discount REAL, admits TEXT, flags TEXT, seller TEXT, listed_at TEXT, url TEXT, image_url TEXT, updated_at INTEGER, expires_at INTEGER);
 CREATE TABLE IF NOT EXISTS ebay_deal_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, item_id TEXT, action TEXT, reason TEXT, source TEXT, at INTEGER, note TEXT);
 CREATE INDEX IF NOT EXISTS ebay_deal_actions_item ON ebay_deal_actions (item_id);
+-- Competitor prices (admin /admin/prices). scripts/competitor-prices.mjs saves the closest Zoommer/Alta laptop per listing;
+-- approving one copies shop and price onto the listing. Keep identical to SCHEMA in that script (either may create it).
+-- status: pending | approved | rejected | replaced. specs: JSON {cpu, gpu, ram, storage, screen, resolution, refresh, panel}.
+CREATE TABLE IF NOT EXISTS competitor_offers (id INTEGER PRIMARY KEY AUTOINCREMENT, laptop_id INTEGER NOT NULL, shop TEXT NOT NULL, product_id TEXT NOT NULL, name TEXT NOT NULL, specs TEXT NOT NULL DEFAULT '{}', price INTEGER NOT NULL, url TEXT NOT NULL, distance REAL, status TEXT NOT NULL DEFAULT 'pending', checked_at TEXT NOT NULL, decided_at TEXT, UNIQUE (laptop_id, shop, product_id));
 `).then(() =>
   // Columns added after the table existed. SQLite has no ADD COLUMN IF NOT EXISTS, so a duplicate is fine.
   Promise.all(
@@ -52,6 +56,7 @@ export type Param = InValue;
 export const all = async (sql: string, ...args: Param[]) => (await ready, (await db.execute({ sql, args })).rows as unknown as Row[]);
 export const one = async (sql: string, ...args: Param[]) => (await all(sql, ...args))[0] as Row | undefined;
 export const run = async (sql: string, ...args: Param[]) => (await ready, await db.execute({ sql, args }));
+export const batch = async (stmts: { sql: string; args: Param[] }[]) => (await ready, await db.batch(stmts, "write"));
 
 const split = (s: string | null) => (s ? s.split(",").filter(Boolean) : []);
 

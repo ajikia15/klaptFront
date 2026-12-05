@@ -7,6 +7,7 @@ import { Button } from "./ui/button";
 import { useTranslation } from "react-i18next";
 import ImageGalleryDialog from "./ImageGalleryDialog";
 import { PartBadge } from "./PartBadge";
+import { cardTitle } from "@/kd/ui";
 
 interface LaptopCardProps extends LaptopT {
   isAuthenticated: boolean;
@@ -78,7 +79,7 @@ export const LaptopCard: FC<LaptopCardProps> = (laptop) => {
             className="inline-block"
           >
             <h3 className="mb-2 line-clamp-1 text-xl font-bold text-white transition-colors hover:text-purple-400">
-              {laptop.title}
+              {cardTitle(laptop)}
             </h3>
           </Link>
 

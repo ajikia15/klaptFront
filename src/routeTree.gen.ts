@@ -28,6 +28,7 @@ import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/ind
 import { Route as AuthedAdminAddListingRouteImport } from './routes/_authed/admin/add-listing'
 import { Route as AuthedAdminDealsRouteImport } from './routes/_authed/admin/deals'
 import { Route as AuthedAdminListingsRouteImport } from './routes/_authed/admin/listings'
+import { Route as AuthedAdminPricesRouteImport } from './routes/_authed/admin/prices'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiChatFeedbackRouteImport } from './routes/api/chat.feedback'
 import { Route as ApiVoiceHearRouteImport } from './routes/api/voice.hear'
@@ -132,6 +133,11 @@ const AuthedAdminListingsRoute = AuthedAdminListingsRouteImport.update({
   path: '/listings',
   getParentRoute: () => AuthedAdminRouteRoute,
 } as any)
+const AuthedAdminPricesRoute = AuthedAdminPricesRouteImport.update({
+  id: '/prices',
+  path: '/prices',
+  getParentRoute: () => AuthedAdminRouteRoute,
+} as any)
 const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
   id: '/api/auth/google',
   path: '/api/auth/google',
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/admin/add-listing': typeof AuthedAdminAddListingRoute
   '/admin/deals': typeof AuthedAdminDealsRoute
   '/admin/listings': typeof AuthedAdminListingsRoute
+  '/admin/prices': typeof AuthedAdminPricesRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/api/voice/hear': typeof ApiVoiceHearRoute
@@ -225,6 +232,7 @@ export interface FileRoutesByTo {
   '/admin/add-listing': typeof AuthedAdminAddListingRoute
   '/admin/deals': typeof AuthedAdminDealsRoute
   '/admin/listings': typeof AuthedAdminListingsRoute
+  '/admin/prices': typeof AuthedAdminPricesRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/api/voice/hear': typeof ApiVoiceHearRoute
@@ -256,6 +264,7 @@ export interface FileRoutesById {
   '/_authed/admin/add-listing': typeof AuthedAdminAddListingRoute
   '/_authed/admin/deals': typeof AuthedAdminDealsRoute
   '/_authed/admin/listings': typeof AuthedAdminListingsRoute
+  '/_authed/admin/prices': typeof AuthedAdminPricesRoute
   '/api/auth/google': typeof ApiAuthGoogleRouteWithChildren
   '/api/chat/feedback': typeof ApiChatFeedbackRoute
   '/api/voice/hear': typeof ApiVoiceHearRoute
@@ -287,6 +296,7 @@ export interface FileRouteTypes {
     | '/admin/add-listing'
     | '/admin/deals'
     | '/admin/listings'
+    | '/admin/prices'
     | '/api/auth/google'
     | '/api/chat/feedback'
     | '/api/voice/hear'
@@ -315,6 +325,7 @@ export interface FileRouteTypes {
     | '/admin/add-listing'
     | '/admin/deals'
     | '/admin/listings'
+    | '/admin/prices'
     | '/api/auth/google'
     | '/api/chat/feedback'
     | '/api/voice/hear'
@@ -345,6 +356,7 @@ export interface FileRouteTypes {
     | '/_authed/admin/add-listing'
     | '/_authed/admin/deals'
     | '/_authed/admin/listings'
+    | '/_authed/admin/prices'
     | '/api/auth/google'
     | '/api/chat/feedback'
     | '/api/voice/hear'
@@ -511,6 +523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminListingsRouteImport
       parentRoute: typeof AuthedAdminRouteRoute
     }
+    '/_authed/admin/prices': {
+      id: '/_authed/admin/prices'
+      path: '/prices'
+      fullPath: '/admin/prices'
+      preLoaderRoute: typeof AuthedAdminPricesRouteImport
+      parentRoute: typeof AuthedAdminRouteRoute
+    }
     '/api/auth/google': {
       id: '/api/auth/google'
       path: '/api/auth/google'
@@ -581,6 +600,7 @@ interface AuthedAdminRouteRouteChildren {
   AuthedAdminAddListingRoute: typeof AuthedAdminAddListingRoute
   AuthedAdminDealsRoute: typeof AuthedAdminDealsRoute
   AuthedAdminListingsRoute: typeof AuthedAdminListingsRoute
+  AuthedAdminPricesRoute: typeof AuthedAdminPricesRoute
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
   AuthedAdminEditListingLaptopIdRoute: typeof AuthedAdminEditListingLaptopIdRoute
   AuthedAdminVoiceSidRoute: typeof AuthedAdminVoiceSidRoute
@@ -591,6 +611,7 @@ const AuthedAdminRouteRouteChildren: AuthedAdminRouteRouteChildren = {
   AuthedAdminAddListingRoute: AuthedAdminAddListingRoute,
   AuthedAdminDealsRoute: AuthedAdminDealsRoute,
   AuthedAdminListingsRoute: AuthedAdminListingsRoute,
+  AuthedAdminPricesRoute: AuthedAdminPricesRoute,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
   AuthedAdminEditListingLaptopIdRoute: AuthedAdminEditListingLaptopIdRoute,
   AuthedAdminVoiceSidRoute: AuthedAdminVoiceSidRoute,
