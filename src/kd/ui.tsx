@@ -83,6 +83,8 @@ export const Icon = ({ name, className = "" }: { name: string; className?: strin
 // The name is the stretched link over the whole card; "Ask" sits above it, so no link is nested in another.
 export const condLabel = (l: LaptopT) => CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition);
 export const cheaperBy = (l: LaptopT) => (l.competitorPrice && l.competitorShop && l.competitorPrice > l.price ? l.competitorPrice - l.price : 0);
+// Each shop's own favicon (public/shops/); a shop not listed here shows no icon.
+const SHOP_ICON: Record<string, string> = { Zoommer: "/shops/zoommer.png", Alta: "/shops/alta.png" };
 
 export function ProductCard({ l }: { l: LaptopT }) {
   const spec = [condLabel(l), l.gpuModel, l.ram, l.processorModel].filter(Boolean).join(" · ");
@@ -99,7 +101,7 @@ export function ProductCard({ l }: { l: LaptopT }) {
       {save > 0 ? (
         <span className="kd-ticket">
           <Icon name="arrow_downward" />
-          Cheaper than {l.competitorShop}
+          Save {money(save)}
         </span>
       ) : l.onlyInGeorgia ? (
         <span className="kd-ticket only">
@@ -115,28 +117,24 @@ export function ProductCard({ l }: { l: LaptopT }) {
         {l.title}
       </Link>
       <div className="line-clamp-3 text-[13px] leading-snug text-mute md:text-[13.5px]">{spec}</div>
-      <div className="mt-auto grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-2 pt-1.5">
-        <div className="grid gap-1">
-          <div className="font-display text-[22px] leading-none font-extrabold tracking-[-0.02em] text-[#0f8a4f] tabular-nums md:text-[24px]">
-            {l.price.toLocaleString("en-US")}
-            <small className="ml-0.5 text-[14px] font-bold md:text-[15px]">₾</small>
-          </div>
-          {save > 0 && (
-            <>
-              <div className="text-[13.5px] font-semibold text-[#0f8a4f]">Save {money(save)}</div>
-              <div className="flex items-center gap-1 text-[12.5px] text-mute">
-                <span className="truncate">
-                  {l.competitorShop}: {money(l.competitorPrice!)}
-                </span>
-                <Icon name="info" className="shrink-0 text-[15px]" />
-              </div>
-            </>
-          )}
+      {/* The shop's price sits under ours; on a phone it takes the full row, as there is no room beside "Ask". */}
+      <div className="mt-auto grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-1.5 pt-1.5">
+        <div className="font-display text-[22px] leading-none font-extrabold tracking-[-0.02em] text-[#0f8a4f] tabular-nums md:text-[24px]">
+          {l.price.toLocaleString("en-US")}
+          <small className="ml-0.5 text-[14px] font-bold md:text-[15px]">₾</small>
         </div>
-        <Link to="/ask" search={{ l: l.id }} className="kd-btn-white relative z-10 !h-9 !gap-1 !px-3 !text-[13.5px]">
+        <Link to="/ask" search={{ l: l.id }} className={`kd-btn-white relative z-10 !h-9 !gap-1 !px-3 !text-[13.5px] ${save > 0 ? "md:row-span-2" : ""}`}>
           <Icon name="chat" className="!text-[17px]" />
           Ask
         </Link>
+        {save > 0 && (
+          <div className="col-span-2 flex min-w-0 items-center gap-[5px] text-[12.5px] text-mute tabular-nums md:col-span-1">
+            {SHOP_ICON[l.competitorShop!] && <img src={SHOP_ICON[l.competitorShop!]} alt="" className="size-3.5 shrink-0" />}
+            <span className="truncate">
+              {l.competitorShop}: {money(l.competitorPrice!)}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
