@@ -51,6 +51,9 @@ export default function AdminListings() {
           <Link to="/admin/deals">
             <Button variant={"outline"}>eBay deals</Button>
           </Link>
+          <Link to="/admin/prices">
+            <Button variant={"outline"}>Competitor prices</Button>
+          </Link>
           <Link to="/admin/add-listing">
           <Button variant={"outline"}>
             <span>Add listing</span>
