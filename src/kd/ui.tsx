@@ -78,19 +78,22 @@ export const Icon = ({ name, className = "" }: { name: string; className?: strin
   </span>
 );
 
-// Back Market's card, adapted: photo on white, optional ticket, name, one grey spec line (condition first, no dot or badge:
-// PRODUCT.md), the price always green, the other shop's price under it when it charges more, then a full-width Ask row. No hover effect.
-// The name is the stretched link over the whole card; "Ask" sits above it, so no link is nested in another.
+// Back Market's card, adapted (I1): photo on white, ticket, a title built from the specs, the condition alone under it
+// (no dot or badge: PRODUCT.md), the price always green, the other shop's price, then a full-width Ask. Every slot has a
+// fixed height (empty when there's nothing to show), so all cards are the same height and line up. No hover effect.
+// The title is the stretched link over the whole card; "Ask" sits above it, so no link is nested in another.
 export const condLabel = (l: LaptopT) => CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition);
 export const cheaperBy = (l: LaptopT) => (l.competitorPrice && l.competitorShop && l.competitorPrice > l.price ? l.competitorPrice - l.price : 0);
+// Card title from the listing's fields; the DB title stays short for the assistant. Integrated graphics aren't worth naming.
+export const cardTitle = (l: LaptopT) =>
+  [l.brand, l.model, l.graphicsType !== "Integrated" && l.gpuModel, l.ram, l.ramType, l.storageCapacity, l.processorModel].filter(Boolean).join(" ");
 // Each shop's own favicon (public/shops/); a shop not listed here shows no icon.
 const SHOP_ICON: Record<string, string> = { Zoommer: "/shops/zoommer.png", Alta: "/shops/alta.png" };
 
 export function ProductCard({ l }: { l: LaptopT }) {
-  const spec = [condLabel(l), l.gpuModel, l.ram, l.processorModel].filter(Boolean).join(" · ");
   const save = cheaperBy(l);
   return (
-    <div className="relative flex h-full flex-col items-start gap-1.5 rounded-[20px] bg-white p-3.5 md:p-4">
+    <div className="relative flex flex-col gap-1.5 self-start rounded-[20px] bg-white p-3.5 md:p-4">
       <div className="mb-1 grid h-[110px] w-full place-items-center md:h-[128px]">
         {l.images[0] ? (
           <img src={l.images[0]} alt="" className="max-h-[104px] max-w-[88%] object-contain md:max-h-[120px]" />
@@ -98,41 +101,42 @@ export function ProductCard({ l }: { l: LaptopT }) {
           <span className="text-xs text-mute">No photo yet</span>
         )}
       </div>
-      {save > 0 ? (
-        <span className="kd-ticket">
-          <Icon name="arrow_downward" />
-          Save {money(save)}
-        </span>
-      ) : l.onlyInGeorgia ? (
-        <span className="kd-ticket only">
-          <Icon name="location_on" />
-          Only here in Georgia
-        </span>
-      ) : null}
+      <div className="h-[26px]">
+        {save > 0 ? (
+          <span className="kd-ticket">
+            <Icon name="arrow_downward" />
+            Save {money(save)}
+          </span>
+        ) : l.onlyInGeorgia ? (
+          <span className="kd-ticket only">
+            <Icon name="location_on" />
+            Only here in Georgia
+          </span>
+        ) : null}
+      </div>
       <Link
         to="/laptop/$laptopId"
         params={{ laptopId: String(l.id) }}
-        className="line-clamp-2 font-display text-[15.5px] leading-tight font-bold tracking-[-0.01em] after:absolute after:inset-0 after:rounded-[20px] after:content-[''] md:text-[16.5px]"
+        className="line-clamp-2 h-[2.5em] font-display text-[15.5px] leading-[1.25] font-bold tracking-[-0.01em] after:absolute after:inset-0 after:rounded-[20px] after:content-[''] md:text-[16.5px]"
       >
-        {l.title}
+        {cardTitle(l)}
       </Link>
-      <div className="line-clamp-3 text-[13px] leading-snug text-mute md:text-[13.5px]">{spec}</div>
-      <div className="grid gap-[5px] pt-2">
-        <div className="font-display text-[22px] leading-none font-extrabold tracking-[-0.02em] text-[#0f8a4f] tabular-nums md:text-[24px]">
-          {l.price.toLocaleString("en-US")}
-          <small className="ml-0.5 text-[14px] font-bold md:text-[15px]">₾</small>
-        </div>
+      <div className="text-[13px] leading-snug text-mute md:text-[13.5px]">{condLabel(l)}</div>
+      <div className="pt-1 font-display text-[22px] leading-none font-extrabold tracking-[-0.02em] text-[#0f8a4f] tabular-nums md:text-[24px]">
+        {l.price.toLocaleString("en-US")}
+        <small className="ml-0.5 text-[14px] font-bold md:text-[15px]">₾</small>
+      </div>
+      <div className="flex h-[18px] min-w-0 items-center gap-[5px] text-[13px] text-mute tabular-nums">
         {save > 0 && (
-          <div className="flex min-w-0 items-center gap-[5px] text-[13px] text-mute tabular-nums">
+          <>
             {SHOP_ICON[l.competitorShop!] && <img src={SHOP_ICON[l.competitorShop!]} alt="" className="size-3.5 shrink-0" />}
             <span className="truncate">
               {l.competitorShop}: {money(l.competitorPrice!)}
             </span>
-          </div>
+          </>
         )}
       </div>
-      {/* Pinned to the bottom, so "Ask" sits in the same place on every card in a row. */}
-      <div className="mt-auto w-full pt-3">
+      <div className="pt-2">
         <Link to="/ask" search={{ l: l.id }} className="kd-btn-white relative z-10 !w-full !gap-1.5 !text-[14px] [--h:40px]">
           <Icon name="chat" className="!text-[17px]" />
           Ask about it
