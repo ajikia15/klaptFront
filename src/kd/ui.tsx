@@ -88,7 +88,14 @@ export const cheaperBy = (l: LaptopT) => (l.competitorPrice && l.competitorShop 
 export const cardTitle = (l: LaptopT) =>
   [l.brand, l.model, l.graphicsType !== "Integrated" && l.gpuModel, l.ram, l.ramType, l.storageCapacity, l.processorModel].filter(Boolean).join(" ");
 // Each shop's own favicon (public/shops/); a shop not listed here shows no icon.
-const SHOP_ICON: Record<string, string> = { Zoommer: "/shops/zoommer.png", Alta: "/shops/alta.png" };
+const SHOP_ICON: Record<string, string> = {
+  Zoommer: "/shops/zoommer.png",
+  Alta: "/shops/alta.png",
+  "Elit Electronics": "/shops/ee.png",
+  Metromart: "/shops/metromart.png",
+  Kontakt: "/shops/kontakt.png",
+  Megatechnica: "/shops/megatechnica.png",
+};
 
 export function ProductCard({ l }: { l: LaptopT }) {
   const save = cheaperBy(l);
