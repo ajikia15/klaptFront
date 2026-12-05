@@ -3,7 +3,7 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { Laptop } from "lucide-react";
 import { decideOffer, listOffers, type Offer, type Specs, type Status } from "@/server/competitors";
 
-// Admin, phone first: the closest Zoommer/Alta laptop for each listing, as found by scripts/competitor-prices.mjs.
+// Admin, phone first: the closest laptop at another Georgian shop for each listing, as found by scripts/competitor-prices.mjs.
 // Approve copies the shop and price onto the listing (the shop shows it); nothing reaches the shop without that.
 export const Route = createFileRoute("/_authed/admin/prices")({
   loader: () => listOffers(),
@@ -56,7 +56,7 @@ function Prices() {
       <div className="mx-auto max-w-xl px-4 py-6">
         <h1 className="mb-1 font-display text-2xl font-bold">Competitor prices</h1>
         <p className="mb-4 text-sm text-mute">
-          The closest new laptop at Zoommer or Alta for each listing, only when we're at least 500 ₾ cheaper. Approve puts the price on the
+          The closest new laptop at Zoommer, Alta, Elit Electronics, Metromart, Kontakt or Megatechnica for each listing, only when we're at least 500 ₾ cheaper. Approve puts the price on the
           listing.
         </p>
 
@@ -79,7 +79,7 @@ function Prices() {
 
         {!offers.length ? (
           <p className="rounded-2xl bg-white p-5 text-mute">
-            Nothing yet. Run <code>node scripts/competitor-prices.mjs</code> to look up Zoommer and Alta.
+            Nothing yet. Run <code>node scripts/competitor-prices.mjs</code> to look up the shops.
           </p>
         ) : !shown.length ? (
           <p className="rounded-2xl bg-white p-5 text-mute">Nothing here.</p>
