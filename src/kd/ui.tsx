@@ -79,7 +79,7 @@ export const Icon = ({ name, className = "" }: { name: string; className?: strin
 );
 
 // Back Market's card, adapted: photo on white, optional ticket, name, one grey spec line (condition first, no dot or badge:
-// PRODUCT.md), the price always green, and our saving when another Georgian shop charges more. No hover effect.
+// PRODUCT.md), the price always green, the other shop's price under it when it charges more, then a full-width Ask row. No hover effect.
 // The name is the stretched link over the whole card; "Ask" sits above it, so no link is nested in another.
 export const condLabel = (l: LaptopT) => CONDITIONS.find((c) => c.key === l.condition)?.t ?? cap(l.condition);
 export const cheaperBy = (l: LaptopT) => (l.competitorPrice && l.competitorShop && l.competitorPrice > l.price ? l.competitorPrice - l.price : 0);
@@ -117,24 +117,26 @@ export function ProductCard({ l }: { l: LaptopT }) {
         {l.title}
       </Link>
       <div className="line-clamp-3 text-[13px] leading-snug text-mute md:text-[13.5px]">{spec}</div>
-      {/* The shop's price sits under ours; on a phone it takes the full row, as there is no room beside "Ask". */}
-      <div className="mt-auto grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-1.5 pt-1.5">
+      <div className="grid gap-[5px] pt-2">
         <div className="font-display text-[22px] leading-none font-extrabold tracking-[-0.02em] text-[#0f8a4f] tabular-nums md:text-[24px]">
           {l.price.toLocaleString("en-US")}
           <small className="ml-0.5 text-[14px] font-bold md:text-[15px]">₾</small>
         </div>
-        <Link to="/ask" search={{ l: l.id }} className={`kd-btn-white relative z-10 !h-9 !gap-1 !px-3 !text-[13.5px] ${save > 0 ? "md:row-span-2" : ""}`}>
-          <Icon name="chat" className="!text-[17px]" />
-          Ask
-        </Link>
         {save > 0 && (
-          <div className="col-span-2 flex min-w-0 items-center gap-[5px] text-[12.5px] text-mute tabular-nums md:col-span-1">
+          <div className="flex min-w-0 items-center gap-[5px] text-[13px] text-mute tabular-nums">
             {SHOP_ICON[l.competitorShop!] && <img src={SHOP_ICON[l.competitorShop!]} alt="" className="size-3.5 shrink-0" />}
             <span className="truncate">
               {l.competitorShop}: {money(l.competitorPrice!)}
             </span>
           </div>
         )}
+      </div>
+      {/* Pinned to the bottom, so "Ask" sits in the same place on every card in a row. */}
+      <div className="mt-auto w-full pt-3">
+        <Link to="/ask" search={{ l: l.id }} className="kd-btn-white relative z-10 !w-full !gap-1.5 !text-[14px] [--h:40px]">
+          <Icon name="chat" className="!text-[17px]" />
+          Ask about it
+        </Link>
       </div>
     </div>
   );
